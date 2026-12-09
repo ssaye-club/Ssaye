@@ -690,6 +690,20 @@
   box-shadow: 0 4px 14px rgba(102,126,234,0.35);
 }
 
+.mp-add-btn--disabled,
+.mp-add-btn--disabled:hover {
+  background: #c4c4c4;
+  color: #6b6b6b;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.mp-badge-oos {
+  background: #6b6b6b;
+  color: #fff;
+}
+
 .mp-add-btn-icon {
   flex-shrink: 0;
   opacity: 0.95;
@@ -847,7 +861,68 @@
 /* ── Cart header ──────────────────────────────────────────────────────────── */
 .mp-cart-header {
   margin-bottom: 36px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
+
+.mp-cart-clear-btn {
+  background: none;
+  border: 1px solid #fca5a5;
+  color: #ef4444;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+  align-self: center;
+  margin-top: 4px;
+}
+.mp-cart-clear-btn:hover {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.mp-cart-clear-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: #6b7280;
+  align-self: center;
+  flex-wrap: wrap;
+}
+.mp-cart-clear-yes {
+  background: #ef4444;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.mp-cart-clear-yes:hover { background: #dc2626; }
+.mp-cart-clear-no {
+  background: none;
+  border: 1px solid #d1d5db;
+  color: #6b7280;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.mp-cart-clear-no:hover { background: #f3f4f6; }
 
 .mp-cart-back {
   background: none;

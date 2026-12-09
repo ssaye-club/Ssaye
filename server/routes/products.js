@@ -57,14 +57,12 @@ const SORT_MAP = {
 };
 
 // Build a search filter for a query string.
-// Simple regex-based search on name and brand fields
+// Tries regex first; if that returns nothing, falls back to fuzzy (Levenshtein) matching.
 async function buildSearchFilter(search, categoryFilter) {
   const q = search.trim();
   if (!q) return categoryFilter;
 
-  // Simple case-insensitive regex search on name and brand
-  // This is much faster than fuzzy matching on large datasets
-  const searchFilter = {
+  const regexFilter = {
     ...categoryFilter,
     $or: [
       { name:  { $regex: q, $options: 'i' } },
@@ -72,7 +70,29 @@ async function buildSearchFilter(search, categoryFilter) {
     ],
   };
 
-  return searchFilter;
+  // Check if regex finds anything
+  const regexCount = await Product.countDocuments(regexFilter);
+  if (regexCount > 0) return regexFilter;
+
+  // Regex found nothing — try fuzzy matching against all product names
+  const names = await Product.distinct('name');
+  const candidates = names.map(n => ({ term: n, source: n }));
+  const match = bestFuzzyMatch(q, candidates);
+  const maxDist = Math.max(2, Math.floor(q.length * 0.4));
+
+  if (match && match.score <= maxDist) {
+    // Search using the corrected name
+    return {
+      ...categoryFilter,
+      $or: [
+        { name:  { $regex: match.source, $options: 'i' } },
+        { brand: { $regex: match.source, $options: 'i' } },
+      ],
+    };
+  }
+
+  // Nothing found even with fuzzy — return the original regex (will yield 0 results)
+  return regexFilter;
 }
 
 // @route   GET /api/products
@@ -210,35 +230,26 @@ router.get('/categories', async (req, res) => {
 });
 
 // @route   GET /api/products/fuzzy-suggest
-// @desc    Return best fuzzy-matched suggestion for a search query that returned 0 results
+// @desc    Return best fuzzy-matched product name for a query that returned 0 results
 // @access  Public
 router.get('/fuzzy-suggest', async (req, res) => {
   try {
     const query = (req.query.q || '').trim();
     if (!query) return res.json({ success: true, suggestion: null });
 
-    // Instead of fetching all distinct values, just try common product categories
-    // This is much faster and covers 90% of real-world search typos
-    const commonTerms = [
-      'Dal & Lentils', 'Rice & Grains', 'Spices & Masala', 'Atta & Flour',
-      'Oils & Ghee', 'Snacks & Namkeen', 'Pickles & Chutneys', 'Frozen Foods',
-      'Dairy & Paneer', 'Tea & Coffee', 'Sweets & Mithai', 'Fresh Produce',
-      'Meat & Seafood', 'Pooja Items'
-    ];
+    // Pull distinct product names to run Levenshtein against
+    const names = await Product.distinct('name');
+    const candidates = names.map(n => ({ term: n, source: n }));
 
-    // Find products with at least one match
-    const match = await Product.findOne({
-      $or: [
-        { name: { $regex: query, $options: 'i' } },
-        { brand: { $regex: query, $options: 'i' } },
-      ],
-    });
+    const match = bestFuzzyMatch(query, candidates);
 
-    if (match) {
-      return res.json({ success: true, suggestion: match.name });
+    // Only surface a suggestion if it's reasonably close:
+    // allow up to 40% of the query length in edits, min threshold 2
+    const maxDist = Math.max(2, Math.floor(query.length * 0.4));
+    if (match && match.score <= maxDist) {
+      return res.json({ success: true, suggestion: match.source });
     }
 
-    // No match found
     res.json({ success: true, suggestion: null });
   } catch (error) {
     console.error('Fuzzy suggest error:', error.message);

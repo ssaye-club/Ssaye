@@ -173,6 +173,7 @@ function ProductCard({ product, qty, onAdd, onRemove, onViewDetails, onBuyNow, i
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : null;
+  const outOfStock = product.stock === 0;
   const [imgError, setImgError] = useState(false);
   const showImage = product.imageUrl && !imgError;
 
@@ -182,7 +183,9 @@ function ProductCard({ product, qty, onAdd, onRemove, onViewDetails, onBuyNow, i
       <div className="mp-card-img" onClick={() => onViewDetails(product)}>
 
         {/* Top-left: sale / stock / type badge — one at a time, priority order */}
-        {discount ? (
+        {outOfStock ? (
+          <span className="mp-badge mp-badge-oos">Out of Stock</span>
+        ) : discount ? (
           <span className="mp-badge mp-badge-sale">{discount}% OFF</span>
         ) : product.badge === "Low" ? (
           <span className="mp-badge mp-badge-low">Low Stock</span>
@@ -251,7 +254,11 @@ function ProductCard({ product, qty, onAdd, onRemove, onViewDetails, onBuyNow, i
         </div>
 
         {/* Quantity stepper or Add + Buy Now buttons */}
-        {qty > 0 ? (
+        {outOfStock ? (
+          <button className="mp-add-btn mp-add-btn--disabled" disabled aria-disabled="true">
+            Out of Stock
+          </button>
+        ) : qty > 0 ? (
           <div className="mp-qty-row">
             <button className="mp-qty-btn" onClick={() => onRemove(product.id)} aria-label="Remove one">−</button>
             <span className="mp-qty-count">{qty}</span>
@@ -272,13 +279,15 @@ function ProductCard({ product, qty, onAdd, onRemove, onViewDetails, onBuyNow, i
             Add to Cart
           </button>
         )}
-        <button
-          className="mp-buy-now-btn"
-          onClick={() => onBuyNow(product)}
-          aria-label={`Buy ${product.name} now`}
-        >
-          Buy Now
-        </button>
+        {!outOfStock && (
+          <button
+            className="mp-buy-now-btn"
+            onClick={() => onBuyNow(product)}
+            aria-label={`Buy ${product.name} now`}
+          >
+            Buy Now
+          </button>
+        )}
       </div>
     </div>
   );
@@ -288,15 +297,16 @@ function ProductCard({ product, qty, onAdd, onRemove, onViewDetails, onBuyNow, i
 const PREMIUM_DISCOUNT_PCT       = 10;
 const PREMIUM_DISCOUNT_THRESHOLD = 50;
 
-function CartPage({ cart, products, onAdd, onRemove, onClearItem, onBack, onCheckoutSuccess }) {
+function CartPage({ cart, products, onAdd, onRemove, onClearItem, onClearAll, onBack, onCheckoutSuccess }) {
   const { token, user } = useContext(AuthContext);
   const cartItems = products.filter((p) => cart[p.id] > 0);
   const subtotal  = cartItems.reduce((sum, p) => sum + p.price * cart[p.id], 0);
   const totalQty  = cartItems.reduce((s, p) => s + cart[p.id], 0);
 
-  const [checkingOut,   setCheckingOut]   = useState(false);
-  const [checkoutError, setCheckoutError] = useState(null);
-  const [orderDone,     setOrderDone]     = useState(null);
+  const [checkingOut,     setCheckingOut]     = useState(false);
+  const [checkoutError,   setCheckoutError]   = useState(null);
+  const [orderDone,       setOrderDone]       = useState(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   // Coupon state
   const [couponInput,    setCouponInput]    = useState('');
@@ -389,10 +399,10 @@ function CartPage({ cart, products, onAdd, onRemove, onClearItem, onBack, onChec
             Total: <strong>${orderDone.total?.toFixed(2)}</strong>
           </p>
           <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-            <Link to="/my-orders" className="mp-cart-checkout" style={{ textDecoration: 'none', textAlign: 'center' }}>
+            <Link to="/my-orders" className="mp-cart-back-btn" style={{ textDecoration: 'none', textAlign: 'center', width: 'auto', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: '#fff', border: 'none' }}>
               Track Order
             </Link>
-            <button className="mp-cart-back-btn mp-cart-back-btn--outline" onClick={onBack}>
+            <button className="mp-cart-back-btn mp-cart-back-btn--outline" style={{ width: 'auto' }} onClick={onBack}>
               Continue Shopping
             </button>
           </div>
@@ -408,8 +418,23 @@ function CartPage({ cart, products, onAdd, onRemove, onClearItem, onBack, onChec
         <button className="mp-cart-back" onClick={onBack}>
           ← Continue Shopping
         </button>
-        <h1 className="mp-cart-title">Your Cart</h1>
-        <p className="mp-cart-subtitle">{cartItems.length} product{cartItems.length !== 1 ? "s" : ""} · {totalQty} unit{totalQty !== 1 ? "s" : ""} in your cart</p>
+        <div>
+          <h1 className="mp-cart-title">Your Cart</h1>
+          <p className="mp-cart-subtitle">{cartItems.length} product{cartItems.length !== 1 ? "s" : ""} · {totalQty} unit{totalQty !== 1 ? "s" : ""} in your cart</p>
+        </div>
+        {cartItems.length > 0 && (
+          confirmClearAll ? (
+            <div className="mp-cart-clear-confirm">
+              <span>Clear all items?</span>
+              <button className="mp-cart-clear-yes" onClick={() => { onClearAll(); setConfirmClearAll(false); }}>Yes, clear</button>
+              <button className="mp-cart-clear-no" onClick={() => setConfirmClearAll(false)}>Cancel</button>
+            </div>
+          ) : (
+            <button className="mp-cart-clear-btn" onClick={() => setConfirmClearAll(true)}>
+              Clear Cart
+            </button>
+          )
+        )}
       </div>
 
       {cartItems.length === 0 ? (
@@ -564,7 +589,9 @@ function SuggestedForYou({ products, cart, onAdd, onRemove, onViewDetails, onBuy
                 <p className="mp-brand">{p.brand}</p>
                 <p className="mp-sug-name" onClick={() => onViewDetails(p)}>{p.name}</p>
                 <p className="mp-sug-price">${p.price.toFixed(2)}</p>
-                {qty > 0 ? (
+                {p.stock === 0 ? (
+                  <button className="mp-sug-add mp-add-btn--disabled" disabled aria-disabled="true">Out of Stock</button>
+                ) : qty > 0 ? (
                   <div className="mp-qty-row mp-sug-qty">
                     <button className="mp-qty-btn" onClick={() => onRemove(p.id)}>−</button>
                     <span className="mp-qty-count">{qty}</span>
@@ -573,7 +600,9 @@ function SuggestedForYou({ products, cart, onAdd, onRemove, onViewDetails, onBuy
                 ) : (
                   <button className="mp-sug-add" onClick={() => onAdd(p)}>Add to Cart</button>
                 )}
-                <button className="mp-buy-now-btn mp-sug-buynow" onClick={() => onBuyNow(p)}>Buy Now</button>
+                {p.stock !== 0 && (
+                  <button className="mp-buy-now-btn mp-sug-buynow" onClick={() => onBuyNow(p)}>Buy Now</button>
+                )}
               </div>
             </div>
           );
@@ -601,7 +630,8 @@ function Marketplace() {
   const [buyNowOrder,       setBuyNowOrder]       = useState(null);
 
   // cart: { [productId]: quantity } — persisted in localStorage so ProductDetail page shares it
-  const [cart, setCart] = useState(readCart);
+  // Only restore from localStorage if a token exists; guests always start with an empty cart
+  const [cart, setCart] = useState(() => localStorage.getItem('token') ? readCart() : {});
 
   const [products,     setProducts]     = useState([]);
   const [loadingProds, setLoadingProds] = useState(true);
@@ -615,6 +645,31 @@ function Marketplace() {
   const [fuzzySuggestion, setFuzzySuggestion] = useState(null);
   const [wishlist, setWishlist] = useState(new Set()); // Set of productIds
 
+  // All products ever seen (main grid + suggestions) — used so cart items from
+  // suggestions are visible in CartPage even when not on the current grid page
+  const [productCatalogue, setProductCatalogue] = useState({});
+
+  // Merge newly fetched products into the catalogue so cart can display them regardless of page
+  useEffect(() => {
+    if (products.length > 0) {
+      setProductCatalogue(prev => {
+        const next = { ...prev };
+        products.forEach(p => { next[p.id] = p; });
+        return next;
+      });
+    }
+  }, [products]);
+
+  useEffect(() => {
+    if (suggestions.length > 0) {
+      setProductCatalogue(prev => {
+        const next = { ...prev };
+        suggestions.forEach(p => { next[p.id] = p; });
+        return next;
+      });
+    }
+  }, [suggestions]);
+
   // Persist cart to localStorage whenever it changes, pruning any zero/negative entries
   useEffect(() => {
     const clean = Object.fromEntries(Object.entries(cart).filter(([, q]) => q > 0));
@@ -625,9 +680,9 @@ function Marketplace() {
     }
   }, [cart]);
 
-  // Clear in-memory cart immediately when user logs out
+  // When user logs in, reload cart from localStorage (in case another tab wrote to it)
   useEffect(() => {
-    if (!token) setCart({});
+    if (token) setCart(readCart());
   }, [token]);
 
   // Read ?cart=1 and ?category=X query params set by ProductDetail page
@@ -652,9 +707,9 @@ function Marketplace() {
     // Debounce: wait 350ms after last change before firing (avoids rapid requests while typing)
     clearTimeout(fetchProductsRef.current);
     fetchProductsRef.current = setTimeout(() => {
-      // Helper function with timeout
-      const fetchWithTimeout = (url, timeout = 10000) => {
-        return Promise.race([
+      // Helper function with timeout and one automatic retry on failure
+      const fetchWithTimeout = (url, timeout = 15000) => {
+        const attempt = () => Promise.race([
           fetch(url).then(r => {
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
             return r.json();
@@ -663,6 +718,7 @@ function Marketplace() {
             setTimeout(() => reject(new Error('Request timeout')), timeout)
           ),
         ]);
+        return attempt().catch(() => new Promise(res => setTimeout(res, 1500)).then(attempt));
       };
 
       Promise.all([
@@ -815,6 +871,7 @@ function Marketplace() {
 
   const addToCart = (product) => {
     if (!isAuthenticated()) { setShowLoginPrompt(true); return; }
+    if (product.stock === 0) return;
     setCart((prev) => ({ ...prev, [product.id]: (prev[product.id] || 0) + 1 }));
   };
 
@@ -838,7 +895,7 @@ function Marketplace() {
     setBuyNowProduct({ product, quantity: 1 });
   };
 
-  const totalQty = products.filter(p => cart[p.id] > 0).reduce((s, p) => s + cart[p.id], 0);
+  const totalQty = Object.entries(cart).reduce((s, [id, qty]) => s + qty, 0);
 
   // ── Cart view ──
   if (showCart) {
@@ -856,10 +913,11 @@ function Marketplace() {
         </section>
         <CartPage
           cart={cart}
-          products={products}
+          products={Object.values(productCatalogue)}
           onAdd={addToCart}
           onRemove={removeFromCart}
           onClearItem={clearCartItem}
+          onClearAll={clearCart}
           onBack={() => setShowCart(false)}
           onCheckoutSuccess={clearCart}
         />

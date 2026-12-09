@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
@@ -56,6 +56,7 @@ function App() {
                 <Route path="/assets" element={<Assets />} />
                 <Route path="/smart-city" element={<SmartCity />} />
                 <Route path="/marketplace" element={<Marketplace />} />
+                <Route path="/grocery" element={<Navigate to="/marketplace" replace />} />
                 <Route path="/product/:id" element={<ProductDetail />} />
                 <Route path="/farms" element={<Farms />} />
                 <Route path="/farms/events" element={<FarmEvents />} />

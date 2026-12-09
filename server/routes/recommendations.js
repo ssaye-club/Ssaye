@@ -24,7 +24,7 @@ router.get('/', authMiddleware, async (req, res) => {
       return res.json({ success: true, products: wishlistProds.slice(0, 8) });
     }
 
-    const allProducts = await Product.find({});
+    const allProducts = await Product.find({}).lean();
 
     // ── Build scoring signals ──────────────────────────────────────────────────
 

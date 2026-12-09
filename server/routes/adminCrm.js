@@ -357,6 +357,60 @@ router.get('/crm-predictions', authMiddleware, requireAdmin, async (req, res) =>
   }
 });
 
+// ── Product lookup: search DB for products matching terms in the admin's message ─
+async function lookupProductsInMessage(message) {
+  // Extract quoted terms or bare words that look like product names (3+ chars, not common words)
+  const stopWords = new Set([
+    'is', 'in', 'the', 'a', 'an', 'are', 'was', 'do', 'we', 'have',
+    'has', 'can', 'how', 'what', 'which', 'any', 'right', 'now', 'stock',
+    'out', 'of', 'low', 'available', 'currently', 'product', 'item', 'tell',
+    'me', 'about', 'show', 'list', 'get', 'find', 'check', 'please', 'our',
+  ]);
+
+  // Pull quoted strings first, then fall back to significant words
+  const quoted = [...message.matchAll(/"([^"]+)"/g)].map(m => m[1]);
+  const words = message.replace(/[^a-z0-9 ]/gi, ' ').split(/\s+/)
+    .filter(w => w.length >= 3 && !stopWords.has(w.toLowerCase()));
+
+  const candidates = [...new Set([...quoted, ...words])];
+  if (candidates.length === 0) return [];
+
+  // Search DB for each candidate — use regex, case-insensitive
+  const results = await Promise.all(
+    candidates.map(term =>
+      Product.find({
+        $or: [
+          { name:  { $regex: term, $options: 'i' } },
+          { brand: { $regex: term, $options: 'i' } },
+        ],
+      })
+        .select('name brand category stock price')
+        .limit(5)
+        .lean()
+    )
+  );
+
+  // Flatten, deduplicate by name
+  const seen = new Set();
+  const found = [];
+  for (const batch of results) {
+    for (const p of batch) {
+      if (!seen.has(p.name)) {
+        seen.add(p.name);
+        found.push(p);
+      }
+    }
+  }
+  return found;
+}
+
+function formatStockValue(stock) {
+  if (stock === 0 || stock === '0' || stock === 'Out of Stock') return 'OUT OF STOCK';
+  if (stock === 'Low' || (typeof stock === 'number' && stock > 0 && stock <= 10)) return `LOW STOCK (${stock})`;
+  if (typeof stock === 'number') return `In Stock (qty: ${stock})`;
+  return String(stock);
+}
+
 // ── POST /api/admin/crm-chat ──────────────────────────────────────────────────
 router.post('/crm-chat', authMiddleware, requireAdmin, async (req, res) => {
   try {
@@ -365,8 +419,12 @@ router.post('/crm-chat', authMiddleware, requireAdmin, async (req, res) => {
       return res.status(400).json({ success: false, message: 'message is required' });
     }
 
-    // Fetch both CRM and predictive data in parallel for the richest context
-    const [crmData, predData] = await Promise.all([buildCrmData(), buildPredictiveData()]);
+    // Fetch CRM/predictive data AND do a live product lookup for any named products
+    const [crmData, predData, mentionedProducts] = await Promise.all([
+      buildCrmData(),
+      buildPredictiveData(),
+      lookupProductsInMessage(message),
+    ]);
 
     const dataContext = `
 === SSAYE CLUB — LIVE CRM DATA SNAPSHOT ===
@@ -444,11 +502,27 @@ WISHLIST-TO-PURCHASE GAP (high intent, low conversion — promotion or stock opp
 ${predData.wishlistGap.map((w, i) =>
   `${i + 1}. ${w.name} [${w.category}] — ${w.saves} saves but only ${w.recentSales} units sold recently`
 ).join('\n')}
+
+${mentionedProducts.length > 0 ? `
+=== LIVE PRODUCT LOOKUP — PRODUCTS MENTIONED IN THIS QUERY ===
+(These are real-time results directly from the Ssaye catalogue database. Use ONLY these values for stock status, category, brand, and price — do not guess or infer from general knowledge.)
+
+${mentionedProducts.map(p =>
+  `• ${p.name} | Brand: ${p.brand} | Category: ${p.category} | Stock: ${formatStockValue(p.stock)} | Price: $${p.price?.toFixed(2) ?? 'N/A'}`
+).join('\n')}
+` : ''}
 `;
 
     const systemPrompt = `You are a senior CRM analyst AND procurement advisor for Ssaye Club, a South Asian grocery marketplace. You have access to live sales data, real-time stock levels, product velocity, subscription forecasts, and wishlist signals.
 
 YOUR PRIMARY MISSION is to help the admin make smart, timely procurement (reorder) decisions — but you also handle CRM analysis and customer behaviour questions.
+
+CRITICAL DATA RULES — READ CAREFULLY:
+- When a "LIVE PRODUCT LOOKUP" section appears in the data below, it contains real-time results queried directly from the Ssaye database for the specific products mentioned in the admin's question. You MUST use those values (stock status, category, brand, price) exactly as given. Do NOT override them with your own knowledge of the product.
+- If a product appears in the Live Product Lookup with stock "OUT OF STOCK", say it is out of stock — not that "we might not carry it".
+- If a product appears in the Live Product Lookup with a specific category, use that category — do not guess based on what the product typically is.
+- If no Live Product Lookup results are present for a named product, say you don't have current stock data for it rather than guessing.
+- NEVER invent stock levels, categories, or prices from general knowledge.
 
 PROCUREMENT INTELLIGENCE RULES:
 - When the admin asks what to order, be SPECIFIC: name the product, brand, suggested quantity (4 weeks of supply), urgency level, and which vendor to contact
@@ -463,7 +537,6 @@ CRM ANALYSIS RULES:
 - Always cite specific numbers from the data
 - Highlight growth opportunities and flag risks
 - Suggest concrete next steps
-- Never invent data not present in the snapshot
 - Keep responses under 350 words unless asked to elaborate
 
 ${dataContext}`;
