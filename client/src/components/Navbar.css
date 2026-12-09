@@ -60,6 +60,37 @@
   background-clip: text;
 }
 
+/* Logo + Marketplace tab group */
+.navbar-left {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.5vw, 2.25rem);
+  flex-shrink: 0;
+}
+
+/* Highlighted so the marketplace launch stands out against the dark navbar */
+.navbar-market-tab {
+  background: #fff;
+  color: #4f46e5;
+  text-decoration: none;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 9px 22px;
+  border-radius: 6px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(255, 255, 255, 0.18);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease, color 0.25s ease;
+}
+
+.navbar-market-tab:hover,
+.navbar-market-tab.active {
+  background: #eef0ff;
+  color: #4338ca;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.45);
+}
+
 /* Menu */
 .navbar-menu {
   display: flex;
@@ -319,6 +350,10 @@
   .navbar-logo-img {
     height: 40px;
   }
+
+  .navbar-market-tab {
+    font-size: 0.95rem;
+  }
 }
 
 @media screen and (max-width: 768px) {
@@ -487,6 +522,15 @@
 @media screen and (max-width: 480px) {
   .navbar-brand {
     font-size: 1.1rem;
+  }
+
+  .navbar-left {
+    gap: 0.75rem;
+  }
+
+  .navbar-market-tab {
+    font-size: 0.85rem;
+    padding: 7px 12px;
   }
 
   .navbar-logo-img {

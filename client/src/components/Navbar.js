@@ -79,9 +79,20 @@ function Navbar() {
   return (
     <nav className={`navbar ${scrolled ? 'navbar-scrolled' : ''}`}>
       <div className="navbar-container">
-        <Link to="/" className="navbar-logo" onClick={closeMobileMenu}>
-          <img src={logo} alt="Ssaye Logo" className="navbar-logo-img" />
-        </Link>
+        <div className="navbar-left">
+          <Link to="/" className="navbar-logo" onClick={closeMobileMenu}>
+            <img src={logo} alt="Ssaye Logo" className="navbar-logo-img" />
+          </Link>
+          {!user?.isAdmin && !user?.isSuperAdmin && (
+            <Link
+              to="/marketplace"
+              className={`navbar-market-tab ${isActive('/marketplace') || location.pathname.startsWith('/product/') ? 'active' : ''}`}
+              onClick={closeMobileMenu}
+            >
+              Marketplace
+            </Link>
+          )}
+        </div>
 
         <button 
           className={`mobile-menu-toggle ${mobileMenuOpen ? 'active' : ''}`}
@@ -134,7 +145,7 @@ function Navbar() {
               </li>
               <li className="navbar-item navbar-item--has-dropdown" ref={livingRef}>
                 <button
-                  className={`navbar-link navbar-link--dropdown-trigger ${isActive('/marketplace') ? 'active' : ''}`}
+                  className="navbar-link navbar-link--dropdown-trigger"
                   onClick={() => setLivingOpen(!livingOpen)}
                   aria-haspopup="true"
                   aria-expanded={livingOpen}
@@ -149,15 +160,6 @@ function Navbar() {
                 </button>
                 {livingOpen && (
                   <ul className="nav-dropdown">
-                    <li>
-                      <Link
-                        to="/marketplace"
-                        className={`nav-dropdown-item ${isActive('/marketplace') ? 'nav-dropdown-item--active' : ''}`}
-                        onClick={() => { setLivingOpen(false); closeMobileMenu(); }}
-                      >
-                        <span>Grocery</span>
-                      </Link>
-                    </li>
                     <li>
                       <span className="nav-dropdown-item nav-dropdown-item--disabled">
                         <span>Home Goods</span>
