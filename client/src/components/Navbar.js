@@ -83,15 +83,14 @@ function Navbar() {
           <Link to="/" className="navbar-logo" onClick={closeMobileMenu}>
             <img src={logo} alt="Ssaye Logo" className="navbar-logo-img" />
           </Link>
-          {!user?.isAdmin && !user?.isSuperAdmin && (
-            <Link
-              to="/marketplace"
-              className={`navbar-market-tab ${isActive('/marketplace') || location.pathname.startsWith('/product/') ? 'active' : ''}`}
-              onClick={closeMobileMenu}
-            >
-              Marketplace
-            </Link>
-          )}
+          {/* Shown to everyone, admins included, so they can reach the editable marketplace banner */}
+          <Link
+            to="/marketplace"
+            className={`navbar-market-tab ${isActive('/marketplace') || location.pathname.startsWith('/product/') ? 'active' : ''}`}
+            onClick={closeMobileMenu}
+          >
+            Marketplace
+          </Link>
         </div>
 
         <button 
