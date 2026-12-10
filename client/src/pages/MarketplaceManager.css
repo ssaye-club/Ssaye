@@ -180,24 +180,24 @@
 /* ── Stat Cards ──────────────────────────────────────────────────────────── */
 .mm-stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 12px;
 }
 
 .mm-stat-card {
   background: white;
-  border-radius: 16px;
-  padding: 24px 20px;
+  border-radius: 12px;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
-  gap: 16px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-  border-left: 4px solid transparent;
+  gap: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  border-left: 3px solid transparent;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 .mm-stat-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.10);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.10);
 }
 
 .mm-stat-card--green  { border-left-color: #10b981; }
@@ -210,22 +210,22 @@
 .mm-stat-card--orange { border-left-color: #f97316; }
 
 .mm-stat-icon {
-  font-size: 2rem;
+  font-size: 1.4rem;
   line-height: 1;
   flex-shrink: 0;
 }
 
 .mm-stat-label {
-  font-size: 0.78rem;
+  font-size: 0.68rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.5px;
   color: #94a3b8;
-  margin: 0 0 4px;
+  margin: 0 0 2px;
 }
 
 .mm-stat-value {
-  font-size: 1.6rem;
+  font-size: 1.25rem;
   font-weight: 800;
   color: #1e293b;
   margin: 0;
@@ -536,7 +536,7 @@
   .mm-content { padding: 24px 24px; }
   .mm-header  { padding: 24px 24px; }
   .mm-tabs-bar { padding: 0 24px; }
-  .mm-stats-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .mm-stats-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
 
 @media (max-width: 768px) {
@@ -551,7 +551,7 @@
   .mm-content { padding: 16px 16px; }
   .mm-tabs-bar { padding: 0 16px; }
   .mm-stats-grid { grid-template-columns: repeat(2, 1fr); }
-  .mm-stat-value { font-size: 1.3rem; }
+  .mm-stat-value { font-size: 1.15rem; }
   .mm-dispatch-row { flex-direction: column; align-items: flex-start; }
   .mm-dispatch-right { flex-wrap: wrap; }
   .mm-orders-tab { padding: 20px 16px; }
@@ -559,9 +559,9 @@
 
 @media (max-width: 480px) {
   .mm-stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .mm-stat-card  { padding: 16px 14px; gap: 10px; }
-  .mm-stat-icon  { font-size: 1.5rem; }
-  .mm-stat-value { font-size: 1.1rem; }
+  .mm-stat-card  { padding: 10px 12px; gap: 8px; }
+  .mm-stat-icon  { font-size: 1.2rem; }
+  .mm-stat-value { font-size: 1rem; }
 }
 
 /* ── Subscriptions tab ───────────────────────────────────────────────────────── */
