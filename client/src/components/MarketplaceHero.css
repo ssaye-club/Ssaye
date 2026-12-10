@@ -1,0 +1,171 @@
+/* Marketplace banner — announcement block (left side). The banner itself
+   (.mp-hero, .mp-hero-content, …) is styled in pages/Marketplace.css. */
+
+/* With no announcement the inner wrapper changes nothing about the old layout */
+.mp-hero-inner { position: relative; }
+
+/* With an announcement: block on the left, the usual centred text on the right */
+.mp-hero--split .mp-hero-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(250px, 370px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+
+.mp-announce {
+  position: relative;
+  z-index: 1;               /* sit above the banner's dot/glow overlays */
+  text-align: left;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 14px;
+  padding: 14px 16px 14px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.mp-announce-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.mp-announce-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.mp-announce-edit {
+  background: #fff;
+  color: #4f46e5;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.mp-announce-edit:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); }
+
+.mp-announce-title {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.mp-announce-body {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: pre-wrap;    /* keep the admin's line breaks; text only, no HTML */
+  overflow-wrap: anywhere;
+}
+
+.mp-announce-empty {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.mp-announce-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.mp-announce-meta:empty { display: none; }
+
+.mp-announce-updated { font-size: 0.72rem; color: rgba(255, 255, 255, 0.55); }
+
+.mp-announce-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+
+/* ── Editor (admins) ─────────────────────────────────────────────────────── */
+.mp-announce-form { display: flex; flex-direction: column; gap: 6px; }
+
+.mp-announce-form label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.mp-announce-form input[type="text"],
+.mp-announce-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.86rem;
+  color: #1e293b;
+  background: rgba(255, 255, 255, 0.96);
+  outline: none;
+}
+.mp-announce-form textarea { resize: vertical; min-height: 90px; line-height: 1.45; }
+.mp-announce-form input[type="text"]:focus,
+.mp-announce-form textarea:focus { border-color: #a5b4fc; }
+
+.mp-announce-count { align-self: flex-end; font-size: 0.68rem; color: rgba(255, 255, 255, 0.6); margin-top: -2px; }
+
+.mp-announce-form .mp-announce-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #fff;
+  cursor: pointer;
+}
+
+.mp-announce-error {
+  background: rgba(254, 226, 226, 0.95);
+  color: #b91c1c;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+}
+
+.mp-announce-actions { display: flex; gap: 8px; margin-top: 4px; }
+
+.mp-announce-save,
+.mp-announce-cancel {
+  border-radius: 8px;
+  padding: 7px 18px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mp-announce-save { background: #fff; color: #4f46e5; border: none; }
+.mp-announce-save:disabled { opacity: 0.6; cursor: not-allowed; }
+.mp-announce-cancel { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, 0.5); }
+.mp-announce-cancel:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* ── Smaller screens: the block stacks above the banner text ─────────────── */
+@media screen and (max-width: 900px) {
+  .mp-hero--split .mp-hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}

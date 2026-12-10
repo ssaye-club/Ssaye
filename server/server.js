@@ -48,6 +48,7 @@ const vendorAuthRoutes       = require('./routes/vendorAuth');
 const vendorProductRoutes    = require('./routes/vendorProducts');
 const couponRoutes           = require('./routes/coupons');
 const farmEventRoutes        = require('./routes/farmEvents');
+const announcementRoutes     = require('./routes/announcements');
 app.use('/api/auth', authRoutes);
 app.use('/api/investments', investmentRoutes);
 app.use('/api/superadmin', superAdminRoutes);
@@ -68,6 +69,7 @@ app.use('/api/vendor/auth',    vendorAuthRoutes);
 app.use('/api/vendor/products',vendorProductRoutes);
 app.use('/api/coupons',        couponRoutes);
 app.use('/api/farm-events',   farmEventRoutes);
+app.use('/api/announcements', announcementRoutes);
 
 // Basic routes
 app.get('/api/health', (req, res) => {

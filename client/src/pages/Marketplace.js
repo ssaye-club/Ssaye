@@ -2,6 +2,7 @@ import React, { useState, useMemo, useContext, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { AuthContext } from '../context/AuthContext';
+import MarketplaceHero from '../components/MarketplaceHero';
 import './Marketplace.css';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -960,17 +961,8 @@ function Marketplace() {
         />
       )}
 
-      {/* ── Hero ── */}
-      <section className="mp-hero">
-        <div className="mp-hero-content">
-          <h1 className="mp-hero-title">SSAYE GROCERY CLUB</h1>
-          <p className="mp-hero-tagline">Empowering communities through authentic South Asian flavours</p>
-          <p className="mp-hero-subtitle">
-            Ssaye Grocery Club delivers an authentic South Asian shopping experience — fresh produce,
-            premium spices, trusted brands and frozen favourites, all in one place.
-          </p>
-        </div>
-      </section>
+      {/* ── Hero (with admin-editable announcement block on the left) ── */}
+      <MarketplaceHero />
 
       {/* ── Layout ── */}
       <div className="mp-layout">
