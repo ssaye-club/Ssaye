@@ -35,6 +35,9 @@ const vendorSchema = new mongoose.Schema({
     required: [true, 'Password is required'],
     minlength: 6,
   },
+  // Password reset: SHA-256 hash of the emailed token + expiry (hidden from queries by default)
+  passwordResetToken:   { type: String, select: false },
+  passwordResetExpires: { type: Date,   select: false },
   // pending → approved by super admin → suspended if needed
   status: {
     type: String,

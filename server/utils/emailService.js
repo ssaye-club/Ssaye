@@ -371,10 +371,63 @@ const sendInvestmentConfirmationEmail = async (applicationData) => {
   }
 };
 
+// Send password reset link email
+const sendPasswordResetEmail = async ({ name, email, resetUrl, expiresInMinutes, accountLabel = 'account' }) => {
+  try {
+    const firstName = (name || '').split(' ')[0] || 'there';
+    const emailHTML = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; line-height: 1.6; color: #1a202c; background-color: #f5f7fa; margin: 0; padding: 24px 12px;">
+        <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden;">
+          <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 28px 24px; text-align: center;">
+            <h1 style="margin: 0; color: #ffffff; font-size: 22px; letter-spacing: 1px;">Reset your password</h1>
+          </div>
+          <div style="padding: 28px 24px;">
+            <p style="margin: 0 0 16px;">Hi ${firstName},</p>
+            <p style="margin: 0 0 16px;">We received a request to reset the password for your Ssaye Club ${accountLabel}. Click the button below to choose a new one. This link expires in ${expiresInMinutes} minutes and can be used once.</p>
+            <p style="text-align: center; margin: 28px 0;">
+              <a href="${resetUrl}" style="background: #667eea; color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; display: inline-block;">Reset password</a>
+            </p>
+            <p style="margin: 0 0 8px; font-size: 14px; color: #4a5568;">If the button doesn't work, copy and paste this link into your browser:</p>
+            <p style="margin: 0 0 16px; font-size: 13px; word-break: break-all; color: #667eea;">${resetUrl}</p>
+            <p style="margin: 0; font-size: 14px; color: #4a5568;">If you didn't ask for this, you can ignore this email. Your password will stay the same.</p>
+          </div>
+          <div style="padding: 16px 24px; background: #f8fafc; text-align: center; font-size: 12px; color: #718096;">
+            Questions? Contact us at <a href="mailto:contact@ssaye.club" style="color: #667eea;">contact@ssaye.club</a><br>
+            © ${new Date().getFullYear()} Ssaye Club
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    const mailOptions = {
+      from: `"Ssaye Club" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: 'Reset your Ssaye Club password',
+      text: `Hi ${firstName},\n\nUse this link to reset your Ssaye Club ${accountLabel} password (expires in ${expiresInMinutes} minutes):\n${resetUrl}\n\nIf you didn't ask for this, you can ignore this email.`,
+      html: emailHTML
+    };
+
+    const info = await sendEmailWithRetry(mailOptions);
+    console.log('Password reset email sent:', info.messageId);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('Error sending password reset email:', error);
+    return { success: false, error: error.message };
+  }
+};
+
 module.exports = {
   sendInvestmentConfirmationEmail,
   sendAdminApprovalEmail,
   sendFinalApprovalEmail,
+  sendPasswordResetEmail,
   closeTransporter
 };
 

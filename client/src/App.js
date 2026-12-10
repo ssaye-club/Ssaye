@@ -16,6 +16,8 @@ import FarmEvents from './pages/FarmEvents';
 import Blog from './pages/Blog';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import Portfolio from './pages/Portfolio';
 import Investments from './pages/Investments';
 import Admin from './pages/Admin';
@@ -28,6 +30,8 @@ import MarketplaceManager from './pages/MarketplaceManager';
 import VendorLogin    from './pages/VendorLogin';
 import VendorRegister from './pages/VendorRegister';
 import VendorDashboard from './pages/VendorDashboard';
+import VendorForgotPassword from './pages/VendorForgotPassword';
+import VendorResetPassword  from './pages/VendorResetPassword';
 import MyOrders from './pages/MyOrders';
 import './App.css';
 
@@ -63,6 +67,8 @@ function App() {
                 <Route path="/blog" element={<Blog />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/signup" element={<Signup />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password/:token" element={<ResetPassword />} />
                 <Route path="/portfolio" element={<Portfolio />} />
                 <Route path="/investments" element={<Investments />} />
                 <Route path="/admin" element={<Admin />} />
@@ -72,6 +78,8 @@ function App() {
                 <Route path="/marketplace-manager" element={<MarketplaceManager />} />
                 <Route path="/vendor/login"     element={<VendorLogin />} />
                 <Route path="/vendor/register"  element={<VendorRegister />} />
+                <Route path="/vendor/forgot-password"       element={<VendorForgotPassword />} />
+                <Route path="/vendor/reset-password/:token" element={<VendorResetPassword />} />
                 <Route path="/vendor/dashboard" element={<VendorDashboard />} />
                 <Route path="/my-orders"        element={<MyOrders />} />
               </Routes>

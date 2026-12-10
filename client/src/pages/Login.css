@@ -156,6 +156,30 @@
   text-decoration: underline;
 }
 
+/* Forgot / reset password */
+.login-forgot {
+  text-align: right;
+  margin: -8px 0 -4px;
+  font-size: 14px;
+}
+
+.login-notice {
+  background: #f1f5ff;
+  color: #475569;
+  border: 1px solid #dbe4ff;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.login-btn--link {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  margin-top: 0;
+}
+
 @media (max-width: 768px) {
   .login-card {
     padding: 30px 20px;

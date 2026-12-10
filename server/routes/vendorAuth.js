@@ -6,6 +6,14 @@ const { body, validationResult } = require('express-validator');
 const Vendor   = require('../models/Vendor');
 const vendorAuth    = require('../middleware/vendorAuth');
 const superAdminAuth = require('../middleware/superAdmin');
+const { sendPasswordResetEmail } = require('../utils/emailService');
+const {
+  RESET_TOKEN_TTL_MS,
+  hashResetToken,
+  createResetToken,
+  resetRequestedRecently,
+  resetBaseUrl,
+} = require('../utils/passwordReset');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
 
@@ -150,6 +158,90 @@ router.post(
       });
     } catch (err) {
       console.error('Vendor login error:', err.message);
+      res.status(500).json({ success: false, message: 'Server error' });
+    }
+  }
+);
+
+// ── POST /api/vendor/auth/forgot-password — email a reset link ───────────────
+router.post(
+  '/forgot-password',
+  [body('email').isEmail().withMessage('Valid email is required')],
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: 'Please provide a valid email address' });
+    }
+
+    // Same reply whether or not the account exists, so emails can't be probed
+    res.json({ success: true, message: 'If a vendor account exists for that email, a password reset link is on its way.' });
+
+    try {
+      const email = req.body.email.toLowerCase().trim();
+      // Explicit field list: skips the (potentially large) base64 licence document
+      const vendor = await Vendor.findOne({ email }).select('fullName email status passwordResetExpires');
+      // Pending vendors may reset (they chose a password at sign-up); suspended ones may not
+      if (!vendor || vendor.status === 'suspended') return;
+      if (resetRequestedRecently(vendor.passwordResetExpires)) return;
+
+      const { token, hash, expires } = createResetToken();
+      await Vendor.updateOne(
+        { _id: vendor._id },
+        { $set: { passwordResetToken: hash, passwordResetExpires: expires } }
+      );
+
+      await sendPasswordResetEmail({
+        name: vendor.fullName,
+        email: vendor.email,
+        resetUrl: `${resetBaseUrl()}/vendor/reset-password/${token}`,
+        expiresInMinutes: RESET_TOKEN_TTL_MS / 60000,
+        accountLabel: 'vendor account',
+      });
+    } catch (err) {
+      console.error('Vendor forgot-password error:', err.message);
+    }
+  }
+);
+
+// ── POST /api/vendor/auth/reset-password — set a new password from the link ──
+router.post(
+  '/reset-password',
+  [
+    body('token').isString().isLength({ min: 64, max: 64 }).withMessage('Invalid reset link'),
+    body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
+  ],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ success: false, message: errors.array()[0].msg });
+      }
+
+      const tokenHash = hashResetToken(req.body.token);
+      const invalid = () => res.status(400).json({
+        success: false,
+        message: 'This reset link is invalid or has expired. Please request a new one.',
+      });
+
+      const found = await Vendor.findOne({
+        passwordResetToken: tokenHash,
+        passwordResetExpires: { $gt: new Date() },
+      }).select('_id status');
+      if (!found || found.status === 'suspended') return invalid();
+
+      const hashed = await bcrypt.hash(req.body.password, await bcrypt.genSalt(10));
+
+      // Re-check the token in the update itself so a link can only be used once
+      const updated = await Vendor.findOneAndUpdate(
+        { _id: found._id, passwordResetToken: tokenHash, passwordResetExpires: { $gt: new Date() } },
+        { $set: { password: hashed }, $unset: { passwordResetToken: '', passwordResetExpires: '' } },
+        { projection: { _id: 1 } }
+      );
+      if (!updated) return invalid();
+
+      res.json({ success: true, message: 'Password updated. You can now sign in with your new password.' });
+    } catch (err) {
+      console.error('Vendor reset-password error:', err.message);
       res.status(500).json({ success: false, message: 'Server error' });
     }
   }

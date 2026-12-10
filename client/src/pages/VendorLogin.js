@@ -84,6 +84,10 @@ export default function VendorLogin() {
             </div>
           </div>
 
+          <div className="vauth-forgot">
+            <Link to="/vendor/forgot-password" className="vauth-link">Forgot password?</Link>
+          </div>
+
           <button type="submit" className="vauth-btn" disabled={loading}>
             {loading ? 'Signing in…' : 'Sign In'}
           </button>

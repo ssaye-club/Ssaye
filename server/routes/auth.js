@@ -6,6 +6,14 @@ const { body, validationResult } = require('express-validator');
 const User = require('../models/User');
 const InvestmentApplication = require('../models/InvestmentApplication');
 const authMiddleware = require('../middleware/auth');
+const { sendPasswordResetEmail } = require('../utils/emailService');
+const {
+  RESET_TOKEN_TTL_MS,
+  hashResetToken,
+  createResetToken,
+  resetRequestedRecently,
+  resetBaseUrl
+} = require('../utils/passwordReset');
 
 // @route   POST api/auth/signup
 // @desc    Register user
@@ -149,6 +157,84 @@ router.post(
       });
     } catch (error) {
       console.error(error.message);
+      res.status(500).json({ message: 'Server error' });
+    }
+  }
+);
+
+// @route   POST api/auth/forgot-password
+// @desc    Email a password reset link
+// @access  Public
+router.post(
+  '/forgot-password',
+  [body('email').isEmail().withMessage('Please provide a valid email')],
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ message: 'Please provide a valid email address' });
+    }
+
+    // Same reply whether or not the account exists, so emails can't be probed
+    res.json({ message: 'If an account exists for that email, a password reset link is on its way.' });
+
+    try {
+      const email = req.body.email.toLowerCase().trim();
+      const user = await User.findOne({ email }).select('+passwordResetExpires');
+      if (!user || user.isDisabled) return;
+
+      // Skip if a link was already issued in the last minute
+      if (resetRequestedRecently(user.passwordResetExpires)) return;
+
+      const { token, hash, expires } = createResetToken();
+      user.passwordResetToken = hash;
+      user.passwordResetExpires = expires;
+      await user.save();
+
+      await sendPasswordResetEmail({
+        name: user.name,
+        email: user.email,
+        resetUrl: `${resetBaseUrl()}/reset-password/${token}`,
+        expiresInMinutes: RESET_TOKEN_TTL_MS / 60000
+      });
+    } catch (error) {
+      console.error('Forgot password error:', error.message);
+    }
+  }
+);
+
+// @route   POST api/auth/reset-password
+// @desc    Set a new password using an emailed reset token
+// @access  Public
+router.post(
+  '/reset-password',
+  [
+    body('token').isString().isLength({ min: 64, max: 64 }).withMessage('Invalid reset link'),
+    body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters')
+  ],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ message: errors.array()[0].msg });
+      }
+
+      const user = await User.findOne({
+        passwordResetToken: hashResetToken(req.body.token),
+        passwordResetExpires: { $gt: new Date() }
+      });
+      if (!user) {
+        return res.status(400).json({ message: 'This reset link is invalid or has expired. Please request a new one.' });
+      }
+
+      const salt = await bcrypt.genSalt(10);
+      user.password = await bcrypt.hash(req.body.password, salt);
+      user.passwordResetToken = undefined;
+      user.passwordResetExpires = undefined;
+      await user.save();
+
+      res.json({ message: 'Password updated. You can now log in with your new password.' });
+    } catch (error) {
+      console.error('Reset password error:', error.message);
       res.status(500).json({ message: 'Server error' });
     }
   }

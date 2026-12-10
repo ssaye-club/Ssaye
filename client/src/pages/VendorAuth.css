@@ -145,6 +145,12 @@
 .vauth-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .vauth-btn--link { display: inline-block; width: auto; margin: 0 auto; padding: 0.7rem 2rem; }
 
+.vauth-forgot {
+  text-align: right;
+  margin: -0.35rem 0 -0.25rem;
+  font-size: 0.85rem;
+}
+
 .vauth-footer {
   margin-top: 1.5rem;
   text-align: center;
