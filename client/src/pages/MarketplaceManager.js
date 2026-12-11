@@ -35,8 +35,105 @@ function fmtDate(iso) {
   });
 }
 
+function fmtDateTime(iso) {
+  return iso ? new Date(iso).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+}
+
+const BALANCE_LABELS = {
+  pending:         'Scheduled — charged on delivery',
+  charging:        'Charging now…',
+  paid:            'Paid',
+  failed:          'Failed',
+  requires_action: 'Needs customer approval',
+  cancelled:       'Cancelled — will not be charged',
+  none:            '—',
+};
+
+// Money, the discount applied, dates and the pre-order split for one order
+function PaymentPanel({ order, onChargeBalance }) {
+  const [busy, setBusy] = useState(false);
+  const pay = order.payment || {};
+  const isPre = order.orderType === 'preorder';
+  const bal = pay.balanceStatus;
+  const canCharge =
+    isPre && order.status !== 'cancelled' && order.status !== 'refunded' &&
+    (['failed', 'requires_action'].includes(bal) || (bal === 'pending' && order.status === 'delivered'));
+
+  const charge = async () => {
+    if (!window.confirm(`Charge $${pay.balanceAmount?.toFixed(2)} to ${order.customerName}'s saved card now?`)) return;
+    setBusy(true);
+    await onChargeBalance(order._id);
+    setBusy(false);
+  };
+
+  return (
+    <div className="mm-payment-panel">
+      <h4>Payment</h4>
+      <dl className="mm-pay-grid">
+        <dt>Order type</dt>
+        <dd>{isPre ? <span className="mm-preorder-badge">PRE-ORDER</span> : 'Standard'}</dd>
+
+        <dt>Subtotal</dt><dd>${order.subtotal?.toFixed(2)}</dd>
+
+        <dt>Discount applied</dt>
+        <dd>
+          {order.premiumDiscount > 0 || order.couponDiscount > 0 ? (
+            <>
+              {order.premiumDiscount > 0 && <>Premium −${order.premiumDiscount.toFixed(2)} </>}
+              {order.couponDiscount > 0 && <>Coupon{order.couponCode ? ` ${order.couponCode}` : ''} −${order.couponDiscount.toFixed(2)}</>}
+            </>
+          ) : 'None'}
+        </dd>
+
+        <dt>Order total</dt><dd><strong>${order.total?.toFixed(2)}</strong></dd>
+
+        {isPre && (
+          <>
+            <dt>Expected delivery</dt><dd>{order.expectedDelivery?.label || '—'}</dd>
+            <dt>Deposit ({pay.depositPercent}%)</dt>
+            <dd>${pay.depositAmount?.toFixed(2)} · charged {fmtDateTime(pay.depositChargedAt)}</dd>
+            <dt>Balance</dt>
+            <dd>
+              ${pay.balanceAmount?.toFixed(2)} · <span className={`mm-bal mm-bal--${bal}`}>{BALANCE_LABELS[bal] || bal}</span>
+              {bal === 'paid' && pay.balanceChargedAt && <> · {fmtDateTime(pay.balanceChargedAt)}</>}
+            </dd>
+            {pay.balanceFailureReason && ['failed', 'requires_action'].includes(bal) && (
+              <>
+                <dt>Last failure</dt>
+                <dd className="mm-bal--failed">{pay.balanceFailureReason}{pay.balanceFailures > 1 ? ` (${pay.balanceFailures} attempts)` : ''}</dd>
+              </>
+            )}
+          </>
+        )}
+      </dl>
+      {canCharge && (
+        <button type="button" className="mm-charge-btn" onClick={charge} disabled={busy}>
+          {busy ? 'Charging…' : bal === 'pending' ? 'Charge balance now' : 'Retry balance charge'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TimelinePanel({ events }) {
+  if (!events?.length) return null;
+  return (
+    <div className="mm-timeline-panel">
+      <h4>Timeline</h4>
+      <ol className="mm-timeline">
+        {events.map((e, i) => (
+          <li key={i}>
+            <span className="mm-timeline-label">{e.label}</span>
+            <span className="mm-timeline-meta">{fmtDateTime(e.at)}{e.detail ? ` · ${e.detail}` : ''}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 // ─── Cockpit Stats ────────────────────────────────────────────────────────────
-function CockpitTab({ stats, orders, onStatusChange }) {
+function CockpitTab({ stats, orders, onStatusChange, onChargeBalance }) {
   const dispatchNeeded = orders.filter((o) => o.status === 'pending').slice(0, 5);
 
   return (
@@ -48,6 +145,17 @@ function CockpitTab({ stats, orders, onStatusChange }) {
           <div className="mm-stat-body">
             <p className="mm-stat-label">Total Revenue</p>
             <p className="mm-stat-value">${stats.revenue?.toFixed(2) ?? '0.00'}</p>
+          </div>
+        </div>
+
+        <div className="mm-stat-card mm-stat-card--indigo">
+          <div className="mm-stat-icon">🧾</div>
+          <div className="mm-stat-body">
+            <p className="mm-stat-label">Balance Due on Delivery</p>
+            <p className="mm-stat-value">${(stats.balanceDue ?? 0).toFixed(2)}</p>
+            {stats.balanceFailed > 0 && (
+              <p className="mm-stat-sub mm-stat-sub--warn">{stats.balanceFailed} failed — needs attention</p>
+            )}
           </div>
         </div>
 
@@ -146,14 +254,14 @@ function CockpitTab({ stats, orders, onStatusChange }) {
       {/* ── Recent Orders ── */}
       <div className="mm-recent">
         <h3 className="mm-recent-title">Recent Orders</h3>
-        <OrdersTable orders={orders.slice(0, 10)} onStatusChange={onStatusChange} />
+        <OrdersTable orders={orders.slice(0, 10)} onStatusChange={onStatusChange} onChargeBalance={onChargeBalance} />
       </div>
     </div>
   );
 }
 
 // ─── Orders Table (reusable) ──────────────────────────────────────────────────
-function OrdersTable({ orders, onStatusChange }) {
+function OrdersTable({ orders, onStatusChange, onChargeBalance }) {
   const [expandedId, setExpandedId] = useState(null);
   const [editingId,  setEditingId]  = useState(null);
   const [newStatus,  setNewStatus]  = useState('');
@@ -188,13 +296,25 @@ function OrdersTable({ orders, onStatusChange }) {
                 className={`mm-table-row ${expandedId === o._id ? 'mm-table-row--expanded' : ''}`}
                 onClick={() => setExpandedId(expandedId === o._id ? null : o._id)}
               >
-                <td className="mm-td-order">{o.orderNumber}</td>
+                <td className="mm-td-order">
+                  {o.orderNumber}
+                  {o.orderType === 'preorder' && <span className="mm-preorder-badge">PRE-ORDER</span>}
+                  {o.livemode === false && <span className="mm-test-badge" title="Paid with Stripe test keys. Not real money, not counted in revenue.">TEST</span>}
+                </td>
                 <td>
                   <p className="mm-td-name">{o.customerName}</p>
                   <p className="mm-td-email">{o.customerEmail}</p>
                 </td>
                 <td>{o.items?.length ?? 0} item{o.items?.length !== 1 ? 's' : ''}</td>
-                <td className="mm-td-total">${o.total?.toFixed(2)}</td>
+                <td className="mm-td-total">
+                  ${o.total?.toFixed(2)}
+                  {o.orderType === 'preorder' && o.payment && (
+                    <span className="mm-td-split">
+                      ${o.payment.depositAmount?.toFixed(2)} paid
+                      {o.payment.balanceStatus === 'paid' ? ' + balance paid' : o.payment.balanceAmount > 0 && !['cancelled'].includes(o.payment.balanceStatus) ? ` · $${o.payment.balanceAmount.toFixed(2)} ${['failed','requires_action'].includes(o.payment.balanceStatus) ? 'FAILED' : 'due'}` : ''}
+                    </span>
+                  )}
+                </td>
                 <td>
                   {editingId === o._id ? (
                     <div className="mm-status-edit" onClick={(e) => e.stopPropagation()}>
@@ -262,6 +382,21 @@ function OrdersTable({ orders, onStatusChange }) {
                       {o.dispatchedTo && (
                         <p className="mm-dispatch-to">Dispatched to: <strong>{o.dispatchedTo}</strong></p>
                       )}
+                      {o.shippingAddress?.line1 && (
+                        <div className="mm-ship-to">
+                          <h4>Deliver to</h4>
+                          <p>
+                            {o.shippingAddress.name || o.customerName}<br />
+                            {o.shippingAddress.line1}{o.shippingAddress.line2 ? `, ${o.shippingAddress.line2}` : ''}<br />
+                            {[o.shippingAddress.city, o.shippingAddress.state, o.shippingAddress.postalCode].filter(Boolean).join(', ')}
+                            {o.shippingAddress.country ? ` · ${o.shippingAddress.country}` : ''}
+                            {o.shippingAddress.phone && <><br />📞 {o.shippingAddress.phone}</>}
+                          </p>
+                        </div>
+                      )}
+                      {o.notes && <p className="mm-order-note">⚠️ {o.notes}</p>}
+                      <PaymentPanel order={o} onChargeBalance={onChargeBalance} />
+                      <TimelinePanel events={o.timeline} />
                     </div>
                   </td>
                 </tr>
@@ -1920,19 +2055,54 @@ export default function MarketplaceManager() {
         body: JSON.stringify({ status: newStatus }),
       });
       const data = await res.json();
-      if (data.success) {
-        setOrders((prev) =>
-          prev.map((o) => (o._id === orderId ? data.order : o))
-        );
-        // Refresh stats after a status change
-        const statsRes  = await fetch(`${API_URL}/api/marketplace-orders/stats`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const statsData = await statsRes.json();
-        if (statsData.success) setStats(statsData.stats);
+      if (!data.success) {
+        // e.g. Stripe refused a refund: tell the admin, the order was left unchanged
+        window.alert(data.message || 'Could not update the order status.');
+        return;
       }
+      setOrders((prev) =>
+        prev.map((o) => (o._id === orderId ? data.order : o))
+      );
+      // Delivered pre-order: the rest is charged automatically; say how that went
+      if (data.balanceCharge) {
+        window.alert(
+          data.balanceCharge.ok
+            ? `Delivered. ${data.balanceCharge.message}`
+            : `Marked delivered, but the balance was NOT collected: ${data.balanceCharge.message}`
+        );
+      }
+      // Refresh stats after a status change
+      const statsRes  = await fetch(`${API_URL}/api/marketplace-orders/stats`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const statsData = await statsRes.json();
+      if (statsData.success) setStats(statsData.stats);
     } catch {
       console.error('Failed to update order status');
+    }
+  };
+
+  // Charge (or retry) the remaining balance of a pre-order
+  const handleChargeBalance = async (orderId) => {
+    try {
+      const res = await fetch(`${API_URL}/api/marketplace-orders/${orderId}/charge-balance`, {
+        method:  'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!data.success) {
+        window.alert(data.message || 'Could not charge the balance.');
+        return;
+      }
+      setOrders((prev) => prev.map((o) => (o._id === orderId ? data.order : o)));
+      window.alert(data.result?.message || (data.result?.ok ? 'Balance charged.' : 'The balance was not charged.'));
+      const statsRes  = await fetch(`${API_URL}/api/marketplace-orders/stats`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const statsData = await statsRes.json();
+      if (statsData.success) setStats(statsData.stats);
+    } catch {
+      window.alert('Could not reach the server. Nothing was charged; check the order before retrying.');
     }
   };
 
@@ -2001,6 +2171,7 @@ export default function MarketplaceManager() {
                 stats={stats}
                 orders={orders}
                 onStatusChange={handleStatusChange}
+                onChargeBalance={handleChargeBalance}
               />
             )}
             {activeTab === 'orders' && (
@@ -2009,7 +2180,7 @@ export default function MarketplaceManager() {
                   <h2>All Orders</h2>
                   <p>{orders.length} total order{orders.length !== 1 ? 's' : ''}</p>
                 </div>
-                <OrdersTable orders={orders} onStatusChange={handleStatusChange} />
+                <OrdersTable orders={orders} onStatusChange={handleStatusChange} onChargeBalance={handleChargeBalance} />
               </div>
             )}
             {activeTab === 'customers' && (

@@ -1,15 +1,6 @@
 const mongoose = require('mongoose');
 
-const orderItemSchema = new mongoose.Schema({
-  productId:  { type: Number, required: true },
-  name:       { type: String, required: true },
-  brand:      { type: String, required: true },
-  category:   { type: String, required: true },
-  emoji:      { type: String, required: true },
-  price:      { type: Number, required: true },
-  quantity:   { type: Number, required: true, min: 1 },
-  lineTotal:  { type: Number, required: true },
-}, { _id: false });
+const orderItemSchema = require('./orderItemSchema');
 
 const marketplaceOrderSchema = new mongoose.Schema({
   // Auto-incrementing human-readable order number  e.g. "ORD-001"
@@ -50,6 +41,65 @@ const marketplaceOrderSchema = new mongoose.Schema({
   dispatchedTo: { type: String, default: null },
 
   notes: { type: String, default: '' },
+
+  // 'preorder' = deposit now, balance charged on delivery. Orders from before
+  // pre-orders existed (or placed with PREORDER_ENABLED=false) are 'standard'.
+  orderType: { type: String, enum: ['standard', 'preorder'], default: 'standard' },
+
+  // When the customer can expect delivery (pre-orders)
+  expectedDelivery: {
+    from:  { type: Date },
+    to:    { type: Date },
+    label: { type: String },
+  },
+
+  // Split payment (pre-orders only)
+  payment: {
+    depositPercent:   { type: Number },
+    depositAmount:    { type: Number },     // charged when the order was placed
+    depositChargedAt: { type: Date },
+    balanceAmount:    { type: Number },     // charged on delivery
+    // pending → charging → paid | failed | requires_action | cancelled | none
+    balanceStatus:    { type: String, enum: ['none', 'pending', 'charging', 'paid', 'failed', 'requires_action', 'cancelled'] },
+    balanceChargedAt: { type: Date },
+    balanceLastAttemptAt: { type: Date },
+    balanceFailures:  { type: Number },
+    balanceFailureReason: { type: String },
+    // Saved at checkout so the balance can be charged later without the customer
+    stripeCustomerId:      { type: String },
+    stripePaymentMethodId: { type: String },
+    stripeBalancePaymentIntentId: { type: String },
+    // What the customer agreed to on the payment page (kept as evidence)
+    consentText: { type: String },
+  },
+
+  // Everything that happened to the order, oldest first
+  timeline: [{
+    _id:    false,
+    type:   { type: String },
+    label:  { type: String },
+    at:     { type: Date },
+    detail: { type: String },
+  }],
+
+  // ── Stripe payment (absent on orders placed before online payment existed) ──
+  stripeSessionId:       { type: String, unique: true, sparse: true },
+  // For a pre-order this is the deposit payment; for a standard order, the full payment
+  stripePaymentIntentId: { type: String, index: true, sparse: true },
+  // false = placed with Stripe test keys. Test orders are kept out of revenue stats.
+  livemode:              { type: Boolean },
+
+  // Where to deliver, as entered on Stripe's checkout page
+  shippingAddress: {
+    name:       { type: String },
+    line1:      { type: String },
+    line2:      { type: String },
+    city:       { type: String },
+    state:      { type: String },
+    postalCode: { type: String },
+    country:    { type: String },
+    phone:      { type: String },
+  },
 }, { timestamps: true });
 
 // Auto-generate order number before saving (ORD-001, ORD-002 …)

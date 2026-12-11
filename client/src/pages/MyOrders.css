@@ -379,3 +379,86 @@
   .mo-step-label { font-size: 0.62rem; }
   .mo-step-line { min-width: 12px; }
 }
+
+
+/* ── Payment confirmation banner (after returning from Stripe) ─────────────── */
+.mo-pay-banner {
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  border: 1px solid;
+}
+.mo-pay-banner--checking  { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+.mo-pay-banner--confirmed { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.mo-pay-banner--delayed   { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+
+
+/* ── Pre-orders ───────────────────────────────────────────────────────────── */
+.mo-preorder-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #4338ca;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  vertical-align: middle;
+}
+.mo-preorder {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.mo-preorder-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 3px 0;
+  font-size: 0.88rem;
+  color: #475569;
+}
+.mo-preorder-row strong { color: #1e293b; }
+.mo-preorder-alert {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.86rem;
+}
+.mo-preorder-alert p { margin: 0 0 8px; }
+.mo-preorder-error { color: #b91c1c; }
+.mo-pay-balance-btn {
+  padding: 8px 18px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mo-pay-balance-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.mo-timeline { list-style: none; margin: 10px 0 4px; padding: 0 0 0 6px; border-left: 2px solid #e2e8f0; }
+.mo-timeline-item { position: relative; display: flex; gap: 12px; padding: 0 0 12px 14px; }
+.mo-timeline-dot {
+  position: absolute;
+  left: -7px;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6366f1;
+  border: 2px solid #fff;
+}
+.mo-timeline-label { margin: 0; font-size: 0.88rem; font-weight: 600; color: #1e293b; }
+.mo-timeline-meta { margin: 2px 0 0; font-size: 0.78rem; color: #64748b; }

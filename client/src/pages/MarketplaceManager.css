@@ -1655,3 +1655,91 @@
   border-top: 1px solid #e2e8f0;
   margin-top: 0.5rem;
 }
+
+
+/* ── Stripe: test-order tag, delivery details, warnings ───────────────────── */
+.mm-test-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  vertical-align: middle;
+}
+.mm-ship-to { margin-top: 14px; }
+.mm-ship-to p { margin: 4px 0 0; line-height: 1.55; font-size: 0.88rem; }
+.mm-order-note {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.85rem;
+}
+
+
+/* ── Pre-orders / payment panel ───────────────────────────────────────────── */
+.mm-preorder-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #4338ca;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  vertical-align: middle;
+}
+.mm-td-split { display: block; margin-top: 2px; font-size: 0.72rem; font-weight: 500; color: #64748b; }
+.mm-stat-sub { margin: 2px 0 0; font-size: 0.72rem; color: #64748b; }
+.mm-stat-sub--warn { color: #b91c1c; font-weight: 700; }
+
+.mm-payment-panel, .mm-timeline-panel { margin-top: 14px; }
+.mm-payment-panel h4, .mm-timeline-panel h4 { margin: 0 0 8px; }
+.mm-pay-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 18px;
+  margin: 0;
+  font-size: 0.86rem;
+}
+.mm-pay-grid dt { color: #64748b; }
+.mm-pay-grid dd { margin: 0; color: #1e293b; }
+.mm-bal--paid { color: #15803d; font-weight: 700; }
+.mm-bal--failed, .mm-bal--requires_action { color: #b91c1c; font-weight: 700; }
+.mm-bal--cancelled { color: #64748b; }
+.mm-charge-btn {
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #4f46e5;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mm-charge-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.mm-timeline { list-style: none; margin: 0; padding: 0 0 0 4px; border-left: 2px solid #e2e8f0; }
+.mm-timeline li { position: relative; padding: 0 0 8px 14px; display: flex; flex-direction: column; }
+.mm-timeline li::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #6366f1;
+  border: 2px solid #fff;
+}
+.mm-timeline-label { font-size: 0.86rem; font-weight: 600; color: #1e293b; }
+.mm-timeline-meta { font-size: 0.75rem; color: #64748b; }

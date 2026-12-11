@@ -21,7 +21,8 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.0.2",
     "nodemailer": "^6.10.1",
-    "openai": "^6.17.0"
+    "openai": "^6.17.0",
+    "stripe": "^23.3.0"
   },
   "devDependencies": {
     "nodemon": "^3.0.1"

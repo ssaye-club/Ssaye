@@ -32,10 +32,10 @@ async function buildPredictiveData() {
   const [recentOrders, priorOrders, activeSubscriptions, lowStockProducts, wishlistDocs] =
     await Promise.all([
       // Orders in the last 30 days
-      MarketplaceOrder.find({ createdAt: { $gte: thirtyAgo } })
+      MarketplaceOrder.find({ createdAt: { $gte: thirtyAgo }, livemode: { $ne: false } })
         .select('items createdAt').lean(),
       // Orders in the 30 days before that (days 31-60)
-      MarketplaceOrder.find({ createdAt: { $gte: sixtyAgo, $lt: thirtyAgo } })
+      MarketplaceOrder.find({ createdAt: { $gte: sixtyAgo, $lt: thirtyAgo }, livemode: { $ne: false } })
         .select('items').lean(),
       // Active subscriptions with upcoming delivery
       Subscription.find({ status: 'active' })
@@ -192,8 +192,8 @@ async function buildCrmData() {
     subscriptions,
     totalUsers,
   ] = await Promise.all([
-    MarketplaceOrder.find({}).select('user items total createdAt').lean(),
-    MarketplaceOrder.find({ createdAt: { $gte: thirtyAgo } }).select('user items total createdAt').lean(),
+    MarketplaceOrder.find({ livemode: { $ne: false } }).select('user items total createdAt').lean(),
+    MarketplaceOrder.find({ createdAt: { $gte: thirtyAgo }, livemode: { $ne: false } }).select('user items total createdAt').lean(),
     UserActivity.find({}).select('user searches purchases').lean(),
     Wishlist.find({}).select('productId name category brand').lean(),
     Subscription.find({}).select('frequency status product').lean(),

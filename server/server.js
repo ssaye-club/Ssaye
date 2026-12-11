@@ -8,6 +8,11 @@ const app = express();
 
 // Middleware
 app.use(cors());
+
+// Stripe webhook: must see the raw body to check the signature, so it is mounted
+// before express.json() below.
+app.use('/api/stripe/webhook', require('./routes/stripeWebhook'));
+
 app.use(express.json({ limit: '50mb' })); // Increased limit for image uploads
 app.use(express.urlencoded({ extended: true, limit: '50mb' })); // Increased limit for image uploads
 

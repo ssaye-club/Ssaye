@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { AuthContext } from '../context/AuthContext';
+import { usePreorderInfo, splitDeposit } from '../hooks/usePreorderInfo';
 import './ProductDetail.css';
 import './Marketplace.css'; // reuse pd-* and mp-* classes
 
@@ -239,6 +240,7 @@ export default function ProductDetail() {
   const { id }    = useParams();
   const navigate  = useNavigate();
   const { isAuthenticated, token, user } = useContext(AuthContext);
+  const preorder = usePreorderInfo();
 
   const [product,  setProduct]  = useState(null);
   const [prodLoad, setProdLoad] = useState(true);
@@ -253,7 +255,6 @@ export default function ProductDetail() {
 
   // Buy-now modal state
   const [buyNowOpen,  setBuyNowOpen]  = useState(false);
-  const [buyNowDone,  setBuyNowDone]  = useState(null);
   const [placing,     setPlacing]     = useState(false);
   const [placeErr,    setPlaceErr]    = useState(null);
   const [showLogin,   setShowLogin]   = useState(false);
@@ -354,20 +355,23 @@ export default function ProductDetail() {
     setBuyNowOpen(true);
   };
 
+  // Hands the shopper to Stripe's secure payment page; the order is only created
+  // once Stripe confirms the payment.
   const placeBuyNow = async () => {
     if (!product) return;
     setPlacing(true); setPlaceErr(null);
+    let redirecting = false;
     try {
-      const res = await fetch(`${API_URL}/api/marketplace-orders`, {
+      const res = await fetch(`${API_URL}/api/marketplace-orders/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ items: [{ productId: product.id, name: product.name, brand: product.brand, category: product.category, emoji: product.emoji, price: product.price, quantity: 1 }] }),
+        body: JSON.stringify({ items: [{ productId: product.id, quantity: 1 }] }),
       });
       const data = await res.json();
-      if (data.success) { setBuyNowOpen(false); setBuyNowDone(data.order); }
-      else setPlaceErr(data.message || 'Could not place order.');
+      if (data.success && data.url) { redirecting = true; window.location.href = data.url; }
+      else setPlaceErr(data.message || 'Could not start payment. Please try again.');
     } catch { setPlaceErr('Could not reach the server.'); }
-    finally { setPlacing(false); }
+    finally { if (!redirecting) setPlacing(false); }
   };
 
   const totalQty = Object.values(cart).reduce((s, q) => s + q, 0);
@@ -736,26 +740,29 @@ export default function ProductDetail() {
           <div className="mp-modal" onClick={e => e.stopPropagation()}>
             <button className="mp-modal-close" onClick={() => setBuyNowOpen(false)}>✕</button>
             <div className="mp-modal-icon">{product.emoji}</div>
-            <h2 className="mp-modal-title">Confirm Order</h2>
+            <h2 className="mp-modal-title">Review &amp; Pay</h2>
             <p className="mp-modal-body"><strong>{product.name}</strong><br />Total: <strong>${product.price.toFixed(2)}</strong></p>
+            {preorder?.enabled ? (() => {
+              // Same discount rule the server applies, so the amounts match what Stripe charges
+              const off = user?.isPremium && product.price >= 50 ? parseFloat((product.price * 0.1).toFixed(2)) : 0;
+              const orderTotal = product.price - off;
+              const split = splitDeposit(orderTotal, preorder.depositPercent);
+              return (
+                <div className="mp-preorder-box">
+                  <div className="mp-preorder-row"><span>Order total{off > 0 ? ' (after Premium discount)' : ''}</span><span>${orderTotal.toFixed(2)}</span></div>
+                  <div className="mp-preorder-row mp-preorder-row--now"><span>Pay today ({preorder.depositPercent}%)</span><strong>${split.deposit.toFixed(2)}</strong></div>
+                  {split.balance > 0 && <div className="mp-preorder-row"><span>Charged on delivery</span><span>${split.balance.toFixed(2)}</span></div>}
+                  <p className="mp-preorder-note">Pre-order · delivery in {preorder.deliveryLabel}.{split.balance > 0 ? ' The balance is charged to the same card when your order is delivered.' : ''}</p>
+                </div>
+              );
+            })() : (
+              <p className="mp-modal-body" style={{ fontSize: '0.8rem', opacity: 0.75 }}>You'll enter your delivery details and pay securely on the next page.</p>
+            )}
+            {preorder?.enabled && !preorder.open && <p className="mp-checkout-error">{preorder.message}</p>}
             {placeErr && <p className="mp-checkout-error">{placeErr}</p>}
             <div className="mp-modal-actions">
-              <button className="mp-buy-now-confirm-btn" onClick={placeBuyNow} disabled={placing}>{placing ? 'Placing…' : 'Place Order'}</button>
+              <button className="mp-buy-now-confirm-btn" onClick={placeBuyNow} disabled={placing || (preorder?.enabled && !preorder.open)}>{placing ? 'Redirecting to payment…' : preorder?.enabled ? `Pay $${splitDeposit(product.price - (user?.isPremium && product.price >= 50 ? parseFloat((product.price * 0.1).toFixed(2)) : 0), preorder.depositPercent).deposit.toFixed(2)} deposit` : 'Continue to Payment'}</button>
               <button className="mp-modal-btn-secondary" onClick={() => setBuyNowOpen(false)}>Cancel</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Order success ── */}
-      {buyNowDone && (
-        <div className="mp-modal-overlay">
-          <div className="mp-modal">
-            <div className="mp-modal-icon">🎉</div>
-            <h2 className="mp-modal-title">Order Placed!</h2>
-            <p className="mp-modal-body">Order <strong>#{buyNowDone.orderNumber}</strong> confirmed.<br />Total: <strong>${buyNowDone.total?.toFixed(2)}</strong></p>
-            <div className="mp-modal-actions">
-              <button className="mp-modal-btn-primary" onClick={() => { setBuyNowDone(null); navigate('/marketplace'); }}>Continue Shopping</button>
             </div>
           </div>
         </div>

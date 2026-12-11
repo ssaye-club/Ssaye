@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import './MyOrders.css';
 
@@ -54,8 +54,89 @@ function StatusStepper({ status }) {
   );
 }
 
+const fmtDay = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '');
+const fmtDayTime = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+
+// Pre-orders: what was paid up front, what is still to pay, and when
+function PreorderPanel({ order }) {
+  const { token } = useContext(AuthContext);
+  const [paying, setPaying] = useState(false);
+  const [error,  setError]  = useState('');
+  const pay = order.payment || {};
+  const status = pay.balanceStatus;
+
+  const payBalance = async () => {
+    setPaying(true); setError('');
+    try {
+      const res  = await fetch(`${API_URL}/api/marketplace-orders/${order._id}/pay-balance`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success && data.url) { window.location.href = data.url; return; }
+      setError(data.message || 'Could not start payment. Please try again.');
+    } catch { setError('Could not reach the server. Please try again.'); }
+    setPaying(false);
+  };
+
+  return (
+    <div className="mo-preorder">
+      <div className="mo-preorder-row">
+        <span>📅 Expected delivery</span>
+        <strong>{order.expectedDelivery?.label || '—'}</strong>
+      </div>
+      <div className="mo-preorder-row">
+        <span>Paid at order ({pay.depositPercent}%)</span>
+        <span><strong>${pay.depositAmount?.toFixed(2)}</strong> · {fmtDay(pay.depositChargedAt)}</span>
+      </div>
+      {status && status !== 'none' && (
+        <div className="mo-preorder-row">
+          <span>Due on delivery</span>
+          <span>
+            <strong>${pay.balanceAmount?.toFixed(2)}</strong>
+            {status === 'pending'   && ' · charged when delivered'}
+            {status === 'charging'  && ' · being charged now…'}
+            {status === 'paid'      && ` · charged ${fmtDay(pay.balanceChargedAt)} ✓`}
+            {status === 'cancelled' && ' · will not be charged'}
+          </span>
+        </div>
+      )}
+      {(status === 'failed' || status === 'requires_action') && (
+        <div className="mo-preorder-alert">
+          <p>
+            {status === 'requires_action'
+              ? 'Your bank needs your approval to charge the remaining balance.'
+              : 'We could not charge the remaining balance to your card.'}
+            {' '}Please pay it now to complete your order.
+          </p>
+          {error && <p className="mo-preorder-error">{error}</p>}
+          <button type="button" className="mo-pay-balance-btn" onClick={payBalance} disabled={paying}>
+            {paying ? 'Redirecting…' : `Pay $${pay.balanceAmount?.toFixed(2)} now`}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OrderTimeline({ events }) {
+  return (
+    <ol className="mo-timeline">
+      {events.map((e, i) => (
+        <li key={i} className="mo-timeline-item">
+          <span className="mo-timeline-dot" />
+          <div>
+            <p className="mo-timeline-label">{e.label}</p>
+            <p className="mo-timeline-meta">{fmtDayTime(e.at)}{e.detail ? ` · ${e.detail}` : ''}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function OrderCard({ order }) {
   const [expanded, setExpanded] = useState(false);
+  const [showTimeline, setShowTimeline] = useState(false);
   const meta = STATUS_META[order.status] || STATUS_META.pending;
   const date = new Date(order.createdAt).toLocaleDateString('en-US', {
     year: 'numeric', month: 'short', day: 'numeric',
@@ -71,7 +152,10 @@ function OrderCard({ order }) {
       {/* ── Card header ── */}
       <div className="mo-card-header">
         <div className="mo-card-meta">
-          <span className="mo-order-number">Order #{order.orderNumber}</span>
+          <span className="mo-order-number">
+            Order #{order.orderNumber}
+            {order.orderType === 'preorder' && <span className="mo-preorder-tag">PRE-ORDER</span>}
+          </span>
           <span className="mo-order-date">{date}</span>
         </div>
         <span className="mo-status-pill" style={{ background: meta.bg, color: meta.color }}>
@@ -101,6 +185,19 @@ function OrderCard({ order }) {
           <span className="mo-total">${order.total?.toFixed(2)}</span>
         </div>
       </div>
+
+      {order.orderType === 'preorder' && <PreorderPanel order={order} />}
+
+      {/* ── Timeline toggle ── */}
+      {order.timeline?.length > 0 && (
+        <>
+          <button className="mo-items-toggle" onClick={() => setShowTimeline(t => !t)}>
+            Order timeline
+            <span className="mo-chevron">{showTimeline ? '▲' : '▼'}</span>
+          </button>
+          {showTimeline && <OrderTimeline events={order.timeline} />}
+        </>
+      )}
 
       {/* ── Items toggle ── */}
       <button className="mo-items-toggle" onClick={() => setExpanded(e => !e)}>
@@ -135,6 +232,47 @@ export default function MyOrders() {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
 
+  // Stripe sends shoppers here after paying: /my-orders?payment=success&session_id=…
+  // The order is created by Stripe's webhook a moment later, so we poll for it.
+  const [searchParams] = useSearchParams();
+  const sessionId = searchParams.get('session_id');
+  const returnedFromPayment = searchParams.get('payment') === 'success' && !!sessionId;
+  const [payment, setPayment] = useState(returnedFromPayment ? { state: 'checking' } : null);
+
+  // Back from paying a pre-order balance through a payment link: refresh the orders
+  // for a little while, because Stripe confirms the payment a moment later.
+  const returnedFromBalance = searchParams.get('balance') === 'paid';
+
+  useEffect(() => {
+    if (!returnedFromPayment || !token) return;
+    localStorage.setItem('ssaye_cart', '{}');      // paid, so the saved cart is spent
+    let cancelled = false;
+    let timer = null;
+    let tries = 0;
+
+    const check = async () => {
+      tries += 1;
+      try {
+        const r = await fetch(`${API_URL}/api/marketplace-orders/by-session/${encodeURIComponent(sessionId)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const d = await r.json();
+        if (cancelled) return;
+        if (d.success && d.order) {
+          setPayment({ state: 'confirmed', order: d.order });
+          setOrders((prev) => (prev.some((o) => o._id === d.order._id) ? prev : [d.order, ...prev]));
+          return;
+        }
+      } catch { /* try again below */ }
+      if (cancelled) return;
+      if (tries >= 15) { setPayment({ state: 'delayed' }); return; }   // ~30 seconds
+      timer = setTimeout(check, 2000);
+    };
+    check();
+
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [returnedFromPayment, sessionId, token]);
+
   useEffect(() => {
     if (!isAuthenticated()) return;
     fetch(`${API_URL}/api/marketplace-orders/my`, {
@@ -149,6 +287,17 @@ export default function MyOrders() {
       .finally(() => setLoading(false));
   }, [token, isAuthenticated]);
 
+  useEffect(() => {
+    if (!returnedFromBalance || !token) return;
+    let cancelled = false;
+    const refresh = () => fetch(`${API_URL}/api/marketplace-orders/my`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json())
+      .then((d) => { if (!cancelled && d.success) setOrders(d.orders); })
+      .catch(() => {});
+    const timers = [3000, 7000, 12000].map((ms) => setTimeout(refresh, ms));
+    return () => { cancelled = true; timers.forEach(clearTimeout); };
+  }, [returnedFromBalance, token]);
+
   return (
     <div className="mo-page">
       <div className="mo-container">
@@ -159,6 +308,29 @@ export default function MyOrders() {
           </div>
           <Link to="/marketplace" className="mo-shop-link">← Continue Shopping</Link>
         </div>
+
+        {returnedFromBalance && (
+          <div className="mo-pay-banner mo-pay-banner--confirmed" role="status">
+            ✅ Thank you — your balance payment is being confirmed. This page will update in a moment.
+          </div>
+        )}
+
+        {payment && (
+          <div className={`mo-pay-banner mo-pay-banner--${payment.state}`} role="status">
+            {payment.state === 'checking' && <>⏳ Payment received — confirming your order…</>}
+            {payment.state === 'confirmed' && payment.order.orderType === 'preorder' && (
+              <>✅ Deposit received. Pre-order <strong>#{payment.order.orderNumber}</strong> is confirmed — <strong>${payment.order.payment?.depositAmount?.toFixed(2)}</strong> charged today
+                {payment.order.payment?.balanceAmount > 0 && <>, and <strong>${payment.order.payment.balanceAmount.toFixed(2)}</strong> will be charged to the same card when it is delivered</>}
+                {payment.order.expectedDelivery?.label && <> ({payment.order.expectedDelivery.label})</>}.</>
+            )}
+            {payment.state === 'confirmed' && payment.order.orderType !== 'preorder' && (
+              <>✅ Payment received. Order <strong>#{payment.order.orderNumber}</strong> is confirmed — total <strong>${payment.order.total?.toFixed(2)}</strong>.</>
+            )}
+            {payment.state === 'delayed' && (
+              <>✅ Payment received. Your order is being finalised and will appear below shortly — refresh this page in a minute.</>
+            )}
+          </div>
+        )}
 
         {loading ? (
           <div className="mo-loading">
