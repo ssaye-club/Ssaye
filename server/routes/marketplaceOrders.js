@@ -16,10 +16,17 @@ const CHECKOUT_WINDOW_MS = 31 * 60 * 1000;   // Stripe requires at least 30 minu
 
 // Where Stripe sends the shopper afterwards. CLIENT_URL wins; otherwise a
 // local dev page is allowed so testing on localhost just works.
+const isLocalOrigin = (value) => /^https?:\/\/localhost(:\d+)?$/.test(value);
 const checkoutBaseUrl = (req) => {
   if (process.env.CLIENT_URL) return process.env.CLIENT_URL.replace(/\/+$/, '');
+  // The React dev server's proxy rewrites Origin to the API's own address
+  // (localhost:5001), which is not a page. The Referer still holds the real
+  // page address (localhost:3000), so look at that first.
+  let referer = '';
+  try { referer = new URL(req.get('referer') || '').origin; } catch { /* no referer */ }
+  if (isLocalOrigin(referer)) return referer;
   const origin = req.get('origin') || '';
-  if (/^https?:\/\/localhost(:\d+)?$/.test(origin)) return origin;
+  if (isLocalOrigin(origin)) return origin;
   return 'https://ssaye.club';
 };
 
