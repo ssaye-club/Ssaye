@@ -45,6 +45,18 @@ function BotRouter() {
   return isMarketplace ? <SsayeBot /> : <Chatbot />;
 }
 
+// Some hosts send every unknown address to /index.html (as a redirect instead of a
+// rewrite), which drops the real path and used to show a blank page. Payment
+// returns from Stripe are the important case, so send those to the right page.
+function IndexRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  let to = '/';
+  if (params.get('payment') === 'success' || params.get('balance')) to = '/my-orders';
+  else if (params.get('payment') === 'cancelled') to = '/marketplace';
+  return <Navigate to={`${to}${search}`} replace />;
+}
+
 function App() {
   return (
     <HelmetProvider>
@@ -82,6 +94,9 @@ function App() {
                 <Route path="/vendor/reset-password/:token" element={<VendorResetPassword />} />
                 <Route path="/vendor/dashboard" element={<VendorDashboard />} />
                 <Route path="/my-orders"        element={<MyOrders />} />
+                <Route path="/index.html"       element={<IndexRedirect />} />
+                {/* anything else: back to the home page rather than a blank screen */}
+                <Route path="*"                 element={<Navigate to="/" replace />} />
               </Routes>
             </main>
             <BotRouter />
