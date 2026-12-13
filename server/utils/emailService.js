@@ -52,16 +52,45 @@ const createTransporter = () => {
   return transporter;
 };
 
+// Sending over HTTPS (Resend). Hosts such as Render block the SMTP ports on
+// their free plan, so when RESEND_API_KEY is set mail goes out through Resend's
+// web API (port 443) instead. Without it, the SMTP settings above are used.
+// The "from" address must belong to a domain verified in the Resend dashboard.
+const sendViaResend = async ({ from, to, subject, html, text }) => {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ from, to: Array.isArray(to) ? to : [to], subject, html, text }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = new Error(`Resend rejected the email (${res.status}): ${body.message || body.name || 'unknown error'}`);
+    // A bad key, unverified domain or invalid address will not fix itself, so don't retry those
+    error.permanent = res.status >= 400 && res.status < 500 && res.status !== 429;
+    throw error;
+  }
+  return { messageId: body.id };
+};
+
 // Helper function to send email with retry logic
 const sendEmailWithRetry = async (mailOptions, maxRetries = 3) => {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
+      if (process.env.RESEND_API_KEY) {
+        return await sendViaResend(mailOptions);
+      }
       const currentTransporter = createTransporter();
       const info = await currentTransporter.sendMail(mailOptions);
       return info;
     } catch (error) {
       console.error(`Email send attempt ${attempt} failed:`, error.message);
-      
+
+      if (error.permanent) throw error;
+
       // If it's an auth error and not the last attempt, reset the transporter
       if (error.code === 'EAUTH' && attempt < maxRetries) {
         console.log('Authentication error detected. Resetting transporter...');

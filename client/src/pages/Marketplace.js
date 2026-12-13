@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useContext, useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { readCart, writeCart } from '../utils/cart';
 import { Helmet } from 'react-helmet-async';
 import { AuthContext } from '../context/AuthContext';
 import MarketplaceHero from '../components/MarketplaceHero';
@@ -596,12 +597,10 @@ function SuggestedForYou({ products, cart, onAdd, onRemove, onViewDetails, onBuy
 }
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
-function readCart()      { try { return JSON.parse(localStorage.getItem('ssaye_cart') || '{}'); } catch { return {}; } }
-function writeCart(cart) { localStorage.setItem('ssaye_cart', JSON.stringify(cart)); }
-
 function Marketplace() {
   const { isAuthenticated, token } = useContext(AuthContext);
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Stripe sends shoppers back here with ?payment=cancelled if they back out of paying.
   // Show a notice once, then tidy the address bar. The cart is untouched.
@@ -683,7 +682,9 @@ function Marketplace() {
     const cat = params.get('category');
     if (cat && CATEGORIES.includes(cat)) setActiveCategory(cat);
     if (params.toString()) window.history.replaceState({}, '', '/marketplace');
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    // location.key changes on every navigation, so the navbar's Cart link also
+    // works when the shopper is already on this page
+  }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch one page of products whenever filters/sort/page change
   const fetchProductsRef = useRef(null);

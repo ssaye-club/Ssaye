@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { AuthContext } from '../context/AuthContext';
 import { usePreorderInfo, splitDeposit } from '../hooks/usePreorderInfo';
+import { readCart, writeCart } from '../utils/cart';
 import './ProductDetail.css';
 import './Marketplace.css'; // reuse pd-* and mp-* classes
 
@@ -232,8 +233,6 @@ function SubscribeModal({ product, token, onClose, onSuccess }) {
 }
 
 // ─── Cart helpers using localStorage ─────────────────────────────────────────
-function readCart()       { try { return JSON.parse(localStorage.getItem('ssaye_cart') || '{}'); } catch { return {}; } }
-function writeCart(cart)  { localStorage.setItem('ssaye_cart', JSON.stringify(cart)); }
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function ProductDetail() {

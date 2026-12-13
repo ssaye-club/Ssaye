@@ -684,3 +684,139 @@
 .navbar-link-mm.active {
   opacity: 0.85;
 }
+
+/* ── Desktop spacing ─────────────────────────────────────────────────────────
+   Once logged in the bar gains "My Portfolio" and the user pill. Without these
+   rules the labels wrapped onto two lines, the gaps stayed wide, and "Home"
+   sat right against the Marketplace button. Phones (<= 768px) are untouched. */
+@media screen and (min-width: 769px) {
+  /* if the menu ever cannot fit, it drops to its own row instead of being squashed */
+  .navbar-container {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .navbar-left {
+    gap: clamp(0.75rem, 1.6vw, 1.5rem);
+  }
+
+  .navbar-menu {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding-left: 1.25rem;               /* always a gap after the Marketplace button */
+    gap: clamp(0.7rem, 1.35vw, 1.5rem);
+  }
+
+  .navbar-item {
+    flex-shrink: 0;
+  }
+
+  .navbar-link {
+    white-space: nowrap;                 /* never wrap "Smart City", "My Portfolio"… */
+    font-size: 0.95rem;
+    letter-spacing: 0.3px;
+  }
+
+  .navbar-cta {
+    margin-left: 0.5rem;
+  }
+
+  .user-menu-btn {
+    padding: 6px 12px;
+    gap: 8px;
+  }
+
+  .user-menu-btn .user-name {
+    max-width: 110px;
+  }
+}
+
+/* Narrower laptops and tablets: tighter text, and the pill shows just the avatar */
+@media screen and (min-width: 769px) and (max-width: 1200px) {
+  .navbar-market-tab {
+    padding: 8px 14px;
+    font-size: 0.9rem;
+  }
+
+  .navbar-link {
+    font-size: 0.9rem;
+    letter-spacing: 0.2px;
+  }
+
+  .user-menu-btn .user-name {
+    display: none;
+  }
+}
+
+@media screen and (min-width: 993px) and (max-width: 1200px) {
+  .navbar-logo-img {
+    height: 54px;
+  }
+}
+
+/* ── Live cart indicator ──────────────────────────────────────────────────── */
+.navbar-cart {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  text-decoration: none;
+  padding: 6px;
+  border-radius: 8px;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.navbar-cart:hover {
+  color: #a5b4fc;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.navbar-cart-text {
+  display: none;               /* icon only on desktop; the word shows in the mobile menu */
+}
+
+.navbar-cart-badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f97316;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px #2c3e50;
+  animation: navbar-cart-pop 0.35s ease;
+}
+
+@keyframes navbar-cart-pop {
+  0%   { transform: scale(0.4); }
+  60%  { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+@media screen and (max-width: 768px) {
+  .navbar-cart {
+    width: 100%;
+    padding: 1.25rem 0;
+    font-size: 1.25rem;
+    font-weight: 500;
+  }
+
+  .navbar-cart-text {
+    display: inline;
+  }
+
+  .navbar-cart-badge {
+    position: static;
+    box-shadow: none;
+    margin-left: auto;
+  }
+}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { writeCart } from '../utils/cart';
 import './MyOrders.css';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -245,7 +246,7 @@ export default function MyOrders() {
 
   useEffect(() => {
     if (!returnedFromPayment || !token) return;
-    localStorage.setItem('ssaye_cart', '{}');      // paid, so the saved cart is spent
+    writeCart({});                                  // paid, so the saved cart is spent (also resets the navbar badge)
     let cancelled = false;
     let timer = null;
     let tries = 0;
