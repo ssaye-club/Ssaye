@@ -8,6 +8,16 @@ const MAX_LINES                  = 100;
 const MAX_QTY_PER_LINE           = 99;
 const MIN_CHARGE_CENTS           = 50;   // Stripe's minimum charge in USD
 
+// Smallest order we accept, in dollars, checked against the subtotal before any
+// discount (so a discount can never push a qualifying cart back under the limit).
+// Override with MIN_ORDER_AMOUNT; 0 turns the limit off.
+const DEFAULT_MIN_ORDER = 100;
+const minOrderAmount = () => {
+  const raw = process.env.MIN_ORDER_AMOUNT;
+  const value = Number(raw);
+  return raw !== undefined && raw !== '' && Number.isFinite(value) && value >= 0 ? value : DEFAULT_MIN_ORDER;
+};
+
 // Thrown for problems the shopper should see (HTTP 400 with this message)
 class CartError extends Error {}
 
@@ -62,6 +72,13 @@ async function priceCart({ userId, items, couponCode }) {
 
   const subtotalCents = lines.reduce((s, l) => s + l.lineCents, 0);
 
+  const minimumCents = Math.round(minOrderAmount() * 100);
+  if (subtotalCents < minimumCents) {
+    throw new CartError(
+      `The minimum order is $${dollars(minimumCents).toFixed(2)}. Add $${dollars(minimumCents - subtotalCents).toFixed(2)} more to place your order.`
+    );
+  }
+
   // Coupon: must belong to this user, be unused and unexpired
   let couponDoc = null;
   let couponDiscountCents = 0;
@@ -110,4 +127,4 @@ async function priceCart({ userId, items, couponCode }) {
   };
 }
 
-module.exports = { priceCart, CartError };
+module.exports = { priceCart, CartError, minOrderAmount };

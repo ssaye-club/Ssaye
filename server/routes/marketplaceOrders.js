@@ -5,7 +5,7 @@ const PendingCheckout  = require('../models/PendingCheckout');
 const User                 = require('../models/User');
 const authMiddleware       = require('../middleware/auth');
 const superAdminMiddleware = require('../middleware/superAdmin');
-const { priceCart, CartError } = require('../utils/orderPricing');
+const { priceCart, CartError, minOrderAmount } = require('../utils/orderPricing');
 const { getStripe }            = require('../utils/stripeClient');
 const { preorderInfo, splitPayment } = require('../utils/preorder');
 const { chargeBalance }        = require('../utils/balanceCharge');
@@ -52,6 +52,7 @@ router.get('/preorder-info', (req, res) => {
     message:        info.message,
     depositPercent: info.depositPercent,
     deliveryLabel:  info.deliveryLabel,
+    minOrderAmount: minOrderAmount(),
   });
 });
 

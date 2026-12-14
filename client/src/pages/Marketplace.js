@@ -4,7 +4,7 @@ import { readCart, writeCart } from '../utils/cart';
 import { Helmet } from 'react-helmet-async';
 import { AuthContext } from '../context/AuthContext';
 import MarketplaceHero from '../components/MarketplaceHero';
-import { usePreorderInfo, splitDeposit } from '../hooks/usePreorderInfo';
+import { usePreorderInfo, splitDeposit, amountShortOfMinimum } from '../hooks/usePreorderInfo';
 import './Marketplace.css';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -78,7 +78,7 @@ function LoginPromptModal({ onClose, onLogin }) {
 }
 
 // ─── Buy Now Modal ────────────────────────────────────────────────────────────
-function BuyNowModal({ product, quantity, onClose }) {
+function BuyNowModal({ product, quantity, onAddToCart, onClose }) {
   const { token, user } = useContext(AuthContext);
   const preorder = usePreorderInfo();
   const [placing, setPlacing] = useState(false);
@@ -89,7 +89,8 @@ function BuyNowModal({ product, quantity, onClose }) {
   const premiumOff = user?.isPremium && subtotal >= PREMIUM_DISCOUNT_THRESHOLD
     ? parseFloat(((subtotal * PREMIUM_DISCOUNT_PCT) / 100).toFixed(2)) : 0;
   const orderTotal = subtotal - premiumOff;
-  const split = preorder?.enabled ? splitDeposit(orderTotal, preorder.depositPercent) : null;
+  const belowMin = amountShortOfMinimum(subtotal, preorder?.minOrderAmount) > 0;
+  const split = preorder?.enabled && !belowMin ? splitDeposit(orderTotal, preorder.depositPercent) : null;
 
   // Hands the shopper to Stripe's secure payment page. The order is only
   // created once Stripe confirms the payment.
@@ -130,7 +131,12 @@ function BuyNowModal({ product, quantity, onClose }) {
           <strong>{product.name}</strong><br />
           Qty: {quantity} · Total: <strong>${(product.price * quantity).toFixed(2)}</strong>
         </p>
-        {split ? (
+        {belowMin ? (
+          <p className="mp-min-order">
+            The minimum order is <strong>${preorder.minOrderAmount.toFixed(2)}</strong>. This comes to ${subtotal.toFixed(2)},
+            so add it to your cart and keep shopping.
+          </p>
+        ) : split ? (
           <div className="mp-preorder-box">
             <div className="mp-preorder-row"><span>Order total{premiumOff > 0 ? ' (after Premium discount)' : ''}</span><span>${orderTotal.toFixed(2)}</span></div>
             <div className="mp-preorder-row mp-preorder-row--now"><span>Pay today ({preorder.depositPercent}%)</span><strong>${split.deposit.toFixed(2)}</strong></div>
@@ -145,9 +151,15 @@ function BuyNowModal({ product, quantity, onClose }) {
         {preorder?.enabled && !preorder.open && <p className="mp-checkout-error" style={{ marginBottom: '0.75rem' }}>{preorder.message}</p>}
         {error && <p className="mp-checkout-error" style={{ marginBottom: '0.75rem' }}>{error}</p>}
         <div className="mp-modal-actions">
-          <button className="mp-buy-now-confirm-btn" onClick={handleConfirm} disabled={placing || (preorder?.enabled && !preorder.open)}>
-            {placing ? 'Redirecting to payment…' : split ? `Pay $${split.deposit.toFixed(2)} deposit` : 'Continue to Payment'}
-          </button>
+          {belowMin ? (
+            <button className="mp-buy-now-confirm-btn" onClick={() => { onAddToCart(product); onClose(); }}>
+              Add to Cart
+            </button>
+          ) : (
+            <button className="mp-buy-now-confirm-btn" onClick={handleConfirm} disabled={placing || (preorder?.enabled && !preorder.open)}>
+              {placing ? 'Redirecting to payment…' : split ? `Pay $${split.deposit.toFixed(2)} deposit` : 'Continue to Payment'}
+            </button>
+          )}
           <button className="mp-modal-btn-secondary" onClick={onClose}>Cancel</button>
         </div>
       </div>
@@ -295,7 +307,7 @@ function ProductCard({ product, qty, onAdd, onRemove, onViewDetails, onBuyNow, i
 const PREMIUM_DISCOUNT_PCT       = 10;
 const PREMIUM_DISCOUNT_THRESHOLD = 50;
 
-function CartPage({ cart, products, onAdd, onRemove, onClearItem, onClearAll, onBack }) {
+function CartPage({ cart, products, loadingItems, onAdd, onRemove, onClearItem, onClearAll, onBack }) {
   const { token, user } = useContext(AuthContext);
   const cartItems = products.filter((p) => cart[p.id] > 0);
   const subtotal  = cartItems.reduce((sum, p) => sum + p.price * cart[p.id], 0);
@@ -324,6 +336,11 @@ function CartPage({ cart, products, onAdd, onRemove, onClearItem, onClearAll, on
   const preorder = usePreorderInfo();
   const split = preorder?.enabled ? splitDeposit(total, preorder.depositPercent) : null;
   const preorderClosed = !!preorder?.enabled && !preorder.open;
+
+  // Minimum order (on the subtotal, before discounts)
+  const minOrder = preorder?.minOrderAmount || 0;
+  const shortBy  = amountShortOfMinimum(subtotal, minOrder);
+  const belowMin = shortBy > 0;
 
   const handleApplyCoupon = async () => {
     if (!couponInput.trim()) return;
@@ -402,7 +419,9 @@ function CartPage({ cart, products, onAdd, onRemove, onClearItem, onClearAll, on
         )}
       </div>
 
-      {cartItems.length === 0 ? (
+      {cartItems.length === 0 && loadingItems ? (
+        <div className="mp-cart-empty"><p>Loading your cart…</p></div>
+      ) : cartItems.length === 0 ? (
         <div className="mp-cart-empty">
           <span className="mp-cart-empty-icon">🛒</span>
           <h2>Your cart is empty</h2>
@@ -463,7 +482,7 @@ function CartPage({ cart, products, onAdd, onRemove, onClearItem, onClearAll, on
                 <span className="mp-cart-discount-amt">−${premiumDiscount.toFixed(2)}</span>
               </div>
             )}
-            {user?.isPremium && subtotal > 0 && subtotal < PREMIUM_DISCOUNT_THRESHOLD && (
+            {user?.isPremium && subtotal > 0 && subtotal < PREMIUM_DISCOUNT_THRESHOLD && minOrder < PREMIUM_DISCOUNT_THRESHOLD && (
               <p className="mp-cart-premium-hint">
                 Add ${(PREMIUM_DISCOUNT_THRESHOLD - subtotal).toFixed(2)} more to unlock your 10% premium discount!
               </p>
@@ -504,7 +523,13 @@ function CartPage({ cart, products, onAdd, onRemove, onClearItem, onClearAll, on
               <span>Total</span>
               <span>${total.toFixed(2)}</span>
             </div>
-            {split && (
+            {belowMin && !loadingItems && (
+              <div className="mp-min-order" role="status">
+                Minimum order is <strong>${minOrder.toFixed(2)}</strong>. Add <strong>${shortBy.toFixed(2)}</strong> more to check out.
+                <div className="mp-min-order-bar"><span style={{ width: `${Math.min(100, (subtotal / minOrder) * 100)}%` }} /></div>
+              </div>
+            )}
+            {split && !belowMin && (
               <div className="mp-preorder-box">
                 <div className="mp-preorder-row mp-preorder-row--now">
                   <span>Pay today ({preorder.depositPercent}%)</span>
@@ -529,9 +554,12 @@ function CartPage({ cart, products, onAdd, onRemove, onClearItem, onClearAll, on
             <button
               className="mp-cart-checkout"
               onClick={handleCheckout}
-              disabled={checkingOut || preorderClosed}
+              disabled={checkingOut || preorderClosed || belowMin || loadingItems}
             >
-              {checkingOut ? 'Redirecting to payment…' : split ? `Pay $${split.deposit.toFixed(2)} deposit` : 'Proceed to Payment'}
+              {checkingOut ? 'Redirecting to payment…'
+                : loadingItems ? 'Loading your cart…'
+                : belowMin ? `Add $${shortBy.toFixed(2)} more to order`
+                : split ? `Pay $${split.deposit.toFixed(2)} deposit` : 'Proceed to Payment'}
             </button>
             <button className="mp-cart-back-btn mp-cart-back-btn--outline" onClick={onBack}>
               Continue Shopping
@@ -659,6 +687,32 @@ function Marketplace() {
       });
     }
   }, [suggestions]);
+
+  // The cart can hold products that are not on the page currently loaded (another
+  // page or category, or added from a product page). Fetch those when the cart is
+  // opened, so it lists, totals and orders every item.
+  const requestedCartIds = useRef(new Set());
+  const [loadingCartItems, setLoadingCartItems] = useState(false);
+  useEffect(() => {
+    if (!showCart) return;
+    const missing = Object.keys(cart).filter((id) => cart[id] > 0 && !productCatalogue[id] && !requestedCartIds.current.has(id));
+    if (missing.length === 0) return;
+    missing.forEach((id) => requestedCartIds.current.add(id));
+    setLoadingCartItems(true);
+    Promise.all(missing.map((id) =>
+      fetch(`${API_URL}/api/products/${id}`)
+        .then((r) => r.json())
+        .then((d) => (d.success ? d.product : null))
+        .catch(() => { requestedCartIds.current.delete(id); return null; })
+    )).then((found) => {
+      setProductCatalogue((prev) => {
+        const next = { ...prev };
+        found.filter(Boolean).forEach((p) => { next[p.id] = p; });
+        return next;
+      });
+      setLoadingCartItems(false);
+    });
+  }, [showCart, cart, productCatalogue]);
 
   // Persist cart to localStorage whenever it changes, pruning any zero/negative entries
   useEffect(() => {
@@ -906,6 +960,7 @@ function Marketplace() {
         <CartPage
           cart={cart}
           products={Object.values(productCatalogue)}
+          loadingItems={loadingCartItems}
           onAdd={addToCart}
           onRemove={removeFromCart}
           onClearItem={clearCartItem}
@@ -961,10 +1016,13 @@ function Marketplace() {
       {/* ── Hero (with admin-editable announcement block on the left) ── */}
       <MarketplaceHero />
 
+      {preorderInfo && !preorderInfo.enabled && preorderInfo.minOrderAmount > 0 && (
+        <div className="mp-preorder-strip">Minimum order <strong>${preorderInfo.minOrderAmount.toFixed(2)}</strong></div>
+      )}
       {preorderInfo?.enabled && (
         <div className={`mp-preorder-strip ${preorderInfo.open ? '' : 'mp-preorder-strip--closed'}`}>
           {preorderInfo.open
-            ? <>📅 <strong>Pre-orders open for {preorderInfo.deliveryLabel}</strong> — pay only <strong>{preorderInfo.depositPercent}%</strong> today, the rest when your order is delivered.</>
+            ? <>📅 <strong>Pre-orders open for {preorderInfo.deliveryLabel}</strong> — pay only <strong>{preorderInfo.depositPercent}%</strong> today, the rest when your order is delivered.{preorderInfo.minOrderAmount > 0 && <> Minimum order <strong>${preorderInfo.minOrderAmount.toFixed(2)}</strong>.</>}</>
             : <>📅 {preorderInfo.message}</>}
         </div>
       )}
@@ -1177,6 +1235,7 @@ function Marketplace() {
         <BuyNowModal
           product={buyNowProduct.product}
           quantity={buyNowProduct.quantity}
+          onAddToCart={addToCart}
           onClose={() => setBuyNowProduct(null)}
         />
       )}

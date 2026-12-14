@@ -2,7 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { AuthContext } from '../context/AuthContext';
-import { usePreorderInfo, splitDeposit } from '../hooks/usePreorderInfo';
+import { usePreorderInfo, splitDeposit, amountShortOfMinimum } from '../hooks/usePreorderInfo';
 import { readCart, writeCart } from '../utils/cart';
 import './ProductDetail.css';
 import './Marketplace.css'; // reuse pd-* and mp-* classes
@@ -741,7 +741,12 @@ export default function ProductDetail() {
             <div className="mp-modal-icon">{product.emoji}</div>
             <h2 className="mp-modal-title">Review &amp; Pay</h2>
             <p className="mp-modal-body"><strong>{product.name}</strong><br />Total: <strong>${product.price.toFixed(2)}</strong></p>
-            {preorder?.enabled ? (() => {
+            {amountShortOfMinimum(product.price, preorder?.minOrderAmount) > 0 ? (
+              <p className="mp-min-order">
+                The minimum order is <strong>${preorder.minOrderAmount.toFixed(2)}</strong>. This comes to ${product.price.toFixed(2)},
+                so add it to your cart and keep shopping.
+              </p>
+            ) : preorder?.enabled ? (() => {
               // Same discount rule the server applies, so the amounts match what Stripe charges
               const off = user?.isPremium && product.price >= 50 ? parseFloat((product.price * 0.1).toFixed(2)) : 0;
               const orderTotal = product.price - off;
@@ -760,7 +765,9 @@ export default function ProductDetail() {
             {preorder?.enabled && !preorder.open && <p className="mp-checkout-error">{preorder.message}</p>}
             {placeErr && <p className="mp-checkout-error">{placeErr}</p>}
             <div className="mp-modal-actions">
-              <button className="mp-buy-now-confirm-btn" onClick={placeBuyNow} disabled={placing || (preorder?.enabled && !preorder.open)}>{placing ? 'Redirecting to payment…' : preorder?.enabled ? `Pay $${splitDeposit(product.price - (user?.isPremium && product.price >= 50 ? parseFloat((product.price * 0.1).toFixed(2)) : 0), preorder.depositPercent).deposit.toFixed(2)} deposit` : 'Continue to Payment'}</button>
+              {amountShortOfMinimum(product.price, preorder?.minOrderAmount) > 0 ? (
+                <button className="mp-buy-now-confirm-btn" onClick={() => { addToCart(); setBuyNowOpen(false); }}>Add to Cart</button>
+              ) : <button className="mp-buy-now-confirm-btn" onClick={placeBuyNow} disabled={placing || (preorder?.enabled && !preorder.open)}>{placing ? 'Redirecting to payment…' : preorder?.enabled ? `Pay $${splitDeposit(product.price - (user?.isPremium && product.price >= 50 ? parseFloat((product.price * 0.1).toFixed(2)) : 0), preorder.depositPercent).deposit.toFixed(2)} deposit` : 'Continue to Payment'}</button>}
               <button className="mp-modal-btn-secondary" onClick={() => setBuyNowOpen(false)}>Cancel</button>
             </div>
           </div>
