@@ -73,6 +73,13 @@ const productSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    // Written by an admin on the product page. CSV re-imports leave it untouched.
+    description: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 2000,
+    },
     itemNum: {
       type: String,
       default: null,

@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const Product = require('../models/Product');
 const VendorProduct  = require('../models/VendorProduct');
 const UserActivity   = require('../models/UserActivity');
+const User           = require('../models/User');
 const authMiddleware = require('../middleware/auth');
 
 const PAGE_SIZE = 40;
@@ -286,6 +287,36 @@ router.get('/:id', async (req, res) => {
     res.json({ success: true, product });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// @route   PATCH /api/products/:id/description
+// @desc    Add, change or clear a product's description
+// @access  Admin and super admin (checked in the database, not just the token)
+const DESCRIPTION_MAX = 2000;
+router.patch('/:id/description', authMiddleware, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId).select('isAdmin isSuperAdmin isDisabled').lean();
+    if (!user || user.isDisabled || !(user.isAdmin || user.isSuperAdmin)) {
+      return res.status(403).json({ success: false, message: 'Only an admin can edit descriptions.' });
+    }
+    const { description } = req.body;
+    if (typeof description !== 'string') {
+      return res.status(400).json({ success: false, message: 'Description must be text.' });
+    }
+    const text = description.trim();
+    if (text.length > DESCRIPTION_MAX) {
+      return res.status(400).json({ success: false, message: `Please keep the description under ${DESCRIPTION_MAX} characters.` });
+    }
+    const id = Number(req.params.id);
+    const product = Number.isInteger(id)
+      ? await Product.findOneAndUpdate({ id }, { $set: { description: text } }, { new: true }).lean()
+      : null;
+    if (!product) return res.status(404).json({ success: false, message: 'Product not found.' });
+    res.json({ success: true, description: product.description });
+  } catch (error) {
+    console.error('Description update error:', error.message);
+    res.status(500).json({ success: false, message: 'Server error.' });
   }
 });
 

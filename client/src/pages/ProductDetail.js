@@ -232,6 +232,74 @@ function SubscribeModal({ product, token, onClose, onSuccess }) {
   );
 }
 
+// ─── Product description (admins can write it right here) ────────────────────
+const DESCRIPTION_MAX = 2000;
+
+function DescriptionSection({ product, canEdit, token, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const [draft,   setDraft]   = useState('');
+  const [saving,  setSaving]  = useState(false);
+  const [error,   setError]   = useState('');
+  const text = product.description || '';
+
+  const open = () => { setDraft(text); setError(''); setEditing(true); };
+
+  const save = async () => {
+    setSaving(true); setError('');
+    try {
+      const res = await fetch(`${API_URL}/api/products/${product.id}/description`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ description: draft }),
+      });
+      const data = await res.json();
+      if (data.success) { onSaved(data.description); setEditing(false); }
+      else setError(data.message || 'Could not save the description.');
+    } catch {
+      setError('Could not reach the server.');
+    }
+    setSaving(false);
+  };
+
+  return (
+    <section className="pd-section pd-description">
+      <div className="pd-description-head">
+        <h2 className="pd-section-title">📝 Description</h2>
+        {canEdit && !editing && (
+          <button type="button" className="pd-description-edit" onClick={open}>
+            {text ? 'Edit' : 'Add description'}
+          </button>
+        )}
+      </div>
+
+      {editing ? (
+        <>
+          <textarea
+            className="pd-description-input"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            maxLength={DESCRIPTION_MAX}
+            rows={6}
+            placeholder="What is it, what is in it, how to store or use it…"
+            aria-label="Product description"
+            autoFocus
+          />
+          <div className="pd-description-actions">
+            <span className="pd-description-count">{draft.length}/{DESCRIPTION_MAX}</span>
+            <button type="button" className="pd-description-cancel" onClick={() => setEditing(false)} disabled={saving}>Cancel</button>
+            <button type="button" className="pd-description-save" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+          </div>
+          {error && <p className="mp-checkout-error">{error}</p>}
+        </>
+      ) : text ? (
+        <p className="pd-description-text">{text}</p>
+      ) : (
+        <p className="pd-description-empty">No description has been added yet.</p>
+      )}
+    </section>
+  );
+}
+
 // ─── Cart helpers using localStorage ─────────────────────────────────────────
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
@@ -536,6 +604,15 @@ export default function ProductDetail() {
 
         {/* ── Body sections ── */}
         <div className="pdp-sections">
+
+          {/* key: switching to another product discards any unsaved draft */}
+          <DescriptionSection
+            key={product.id}
+            product={product}
+            canEdit={!!(user?.isAdmin || user?.isSuperAdmin) && !!token}
+            token={token}
+            onSaved={(description) => setProduct((p) => ({ ...p, description }))}
+          />
 
           {/* Price comparison */}
           <section className="pd-section">
