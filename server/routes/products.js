@@ -1,11 +1,25 @@
 const express = require('express');
 const router = express.Router();
+const jwt = require('jsonwebtoken');
 const Product = require('../models/Product');
 const VendorProduct  = require('../models/VendorProduct');
 const UserActivity   = require('../models/UserActivity');
 const authMiddleware = require('../middleware/auth');
 
 const PAGE_SIZE = 40;
+
+// Visitors who are not logged in may only see the first pages of any product list
+const GUEST_MAX_PAGES = 2;
+const isLoggedIn = (req) => {
+  const token = req.header('Authorization')?.replace('Bearer ', '');
+  if (!token) return false;
+  try {
+    jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 // Levenshtein distance between two strings (case-insensitive)
 function levenshtein(a, b) {
@@ -101,7 +115,12 @@ async function buildSearchFilter(search, categoryFilter) {
 router.get('/', async (req, res) => {
   try {
     const page     = Math.max(1, parseInt(req.query.page)  || 1);
-    const limit    = Math.min(80, parseInt(req.query.limit) || PAGE_SIZE);
+    const loggedIn = isLoggedIn(req);
+    // Guests can't ask for bigger pages to get round the page limit
+    const limit    = Math.max(1, Math.min(loggedIn ? 80 : PAGE_SIZE, parseInt(req.query.limit) || PAGE_SIZE));
+    if (!loggedIn && page > GUEST_MAX_PAGES) {
+      return res.status(401).json({ success: false, loginRequired: true, message: 'Please log in to see more products.' });
+    }
     const search   = req.query.search   || '';
     const category = req.query.category || '';
     const sortKey  = req.query.sort     || 'popular';

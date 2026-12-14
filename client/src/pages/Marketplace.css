@@ -2394,3 +2394,23 @@
   background: #f97316;
   transition: width 0.25s ease;
 }
+
+/* ── Guest browsing limit ─────────────────────────────────────────────────── */
+.mp-page-btn--locked { opacity: 0.6; }
+.mp-guest-note {
+  flex-basis: 100%;
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+.mp-guest-note button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #4f46e5;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

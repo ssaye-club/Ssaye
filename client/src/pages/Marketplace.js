@@ -53,16 +53,18 @@ const SORT_OPTIONS = [
 ];
 
 // ─── Login Prompt Modal ───────────────────────────────────────────────────────
-function LoginPromptModal({ onClose, onLogin }) {
+// Visitors who are not logged in can browse this many pages (the server enforces it too)
+const GUEST_MAX_PAGES = 2;
+
+function LoginPromptModal({ onClose, onLogin, title = 'Sign in to add items', message = 'You need a Ssaye account to add products to your cart and place orders.' }) {
   return (
     <div className="mp-modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="mp-modal-title">
       <div className="mp-modal" onClick={(e) => e.stopPropagation()}>
         <button className="mp-modal-close" onClick={onClose} aria-label="Close">✕</button>
         <div className="mp-modal-icon">🔒</div>
-        <h2 className="mp-modal-title" id="mp-modal-title">Sign in to add items</h2>
+        <h2 className="mp-modal-title" id="mp-modal-title">{title}</h2>
         <p className="mp-modal-body">
-          You need a Ssaye account to add products to your cart and place orders.
-          It only takes a minute to sign up.
+          {message} It only takes a minute to sign up.
         </p>
         <div className="mp-modal-actions">
           <button className="mp-modal-btn-primary" onClick={onLogin}>Sign In</button>
@@ -756,8 +758,9 @@ function Marketplace() {
       // Helper function with timeout and one automatic retry on failure
       const fetchWithTimeout = (url, timeout = 15000) => {
         const attempt = () => Promise.race([
-          fetch(url).then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined).then(r => {
+            // 401 = "log in to see this page"; handled below rather than as a failure
+            if (!r.ok && r.status !== 401) throw new Error(`HTTP ${r.status}`);
             return r.json();
           }),
           new Promise((_, reject) =>
@@ -788,6 +791,10 @@ function Marketplace() {
               setFuzzySuggestion(null);
             }
             setProdError(null);
+          } else if (data && data.loginRequired) {
+            // e.g. the saved login has expired while on a later page
+            setShowLoginPrompt('browse');
+            setCurrentPage(1);
           } else {
             setProdError('Failed to load products. Please try again.');
             setProducts([]);
@@ -809,7 +816,18 @@ function Marketplace() {
     }, searchQuery.trim() ? 350 : 0);
 
     return () => clearTimeout(fetchProductsRef.current);
-  }, [activeCategory, searchQuery, sortBy, currentPage, API_URL]);
+  }, [activeCategory, searchQuery, sortBy, currentPage, token, API_URL]);
+
+  // After logging out on a later page, go back to the start
+  useEffect(() => {
+    if (!token && currentPage > GUEST_MAX_PAGES) setCurrentPage(1);
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Every page change goes through here: guests past the limit are asked to log in
+  const goToPage = (n) => {
+    if (!isAuthenticated() && n > GUEST_MAX_PAGES) { setShowLoginPrompt('browse'); return; }
+    setCurrentPage(n);
+  };
 
   // Reset to page 1 whenever filters or sort change
   useEffect(() => {
@@ -1001,6 +1019,10 @@ function Marketplace() {
       {/* ── Login prompt modal ── */}
       {showLoginPrompt && (
         <LoginPromptModal
+          {...(showLoginPrompt === 'browse' && {
+            title: 'Sign in to see more',
+            message: `Guests can browse ${GUEST_MAX_PAGES} pages of products. Sign in to see them all.`,
+          })}
           onClose={() => setShowLoginPrompt(false)}
           onLogin={() => navigate('/login')}
         />
@@ -1198,7 +1220,7 @@ function Marketplace() {
                 <div className="mp-pagination">
                   <button
                     className="mp-page-btn"
-                    onClick={() => setCurrentPage(p => p - 1)}
+                    onClick={() => goToPage(currentPage - 1)}
                     disabled={currentPage === 1 || loadingProds}
                   >‹ Prev</button>
 
@@ -1208,21 +1230,29 @@ function Marketplace() {
                   }).map(n => (
                     <button
                       key={n}
-                      className={`mp-page-btn ${n === currentPage ? 'mp-page-btn--active' : ''}`}
-                      onClick={() => setCurrentPage(n)}
+                      className={`mp-page-btn ${n === currentPage ? 'mp-page-btn--active' : ''} ${!isAuthenticated() && n > GUEST_MAX_PAGES ? 'mp-page-btn--locked' : ''}`}
+                      onClick={() => goToPage(n)}
                       disabled={loadingProds}
-                    >{n}</button>
+                      title={!isAuthenticated() && n > GUEST_MAX_PAGES ? 'Sign in to view this page' : undefined}
+                    >{n}{!isAuthenticated() && n > GUEST_MAX_PAGES && <span aria-hidden="true"> 🔒</span>}</button>
                   ))}
 
                   <button
                     className="mp-page-btn"
-                    onClick={() => setCurrentPage(p => p + 1)}
+                    onClick={() => goToPage(currentPage + 1)}
                     disabled={currentPage === totalPages || loadingProds}
                   >Next ›</button>
 
                   <span className="mp-page-info">
                     {totalCount.toLocaleString()} products · page {currentPage}/{totalPages}
                   </span>
+
+                  {!isAuthenticated() && totalPages > GUEST_MAX_PAGES && (
+                    <p className="mp-guest-note">
+                      You can browse {GUEST_MAX_PAGES} pages as a guest.{' '}
+                      <button type="button" onClick={() => setShowLoginPrompt('browse')}>Sign in to see all products</button>
+                    </p>
+                  )}
                 </div>
               )}
             </div>
