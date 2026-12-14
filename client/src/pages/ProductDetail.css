@@ -775,3 +775,5 @@
 .pd-description-edit, .pd-description-cancel { background: #fff; border: 1px solid #c7d2fe; color: #4f46e5; }
 .pd-description-save { background: #4f46e5; border: 1px solid #4f46e5; color: #fff; }
 .pd-description-save:disabled, .pd-description-cancel:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.pdp-add-btn:disabled { opacity: 0.5; cursor: not-allowed; }

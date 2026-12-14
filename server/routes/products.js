@@ -10,6 +10,10 @@ const authMiddleware = require('../middleware/auth');
 
 const PAGE_SIZE = 40;
 
+// Sold-out items are left out of the shop's lists, counts, search and suggestions.
+// (Their own page still opens, e.g. from a cart or a saved link.)
+const IN_SHOP = { stock: { $ne: 'Out of Stock' } };
+
 // Visitors who are not logged in may only see the first pages of any product list
 const GUEST_MAX_PAGES = 2;
 const isLoggedIn = (req) => {
@@ -91,7 +95,7 @@ async function buildSearchFilter(search, categoryFilter) {
   if (regexCount > 0) return regexFilter;
 
   // Regex found nothing — try fuzzy matching against all product names
-  const names = await Product.distinct('name');
+  const names = await Product.distinct('name', IN_SHOP);
   const candidates = names.map(n => ({ term: n, source: n }));
   const match = bestFuzzyMatch(q, candidates);
   const maxDist = Math.max(2, Math.floor(q.length * 0.4));
@@ -127,7 +131,7 @@ router.get('/', async (req, res) => {
     const category = req.query.category || '';
     const sortKey  = req.query.sort     || 'popular';
 
-    const categoryFilter = {};
+    const categoryFilter = { ...IN_SHOP };
     if (category && category !== 'All Products') categoryFilter.category = category;
 
     const filter = await Promise.race([
@@ -189,7 +193,7 @@ router.get('/category-counts', async (req, res) => {
     
     // Build filter with timeout protection
     const filter = await Promise.race([
-      buildSearchFilter(search, {}),
+      buildSearchFilter(search, { ...IN_SHOP }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('Filter build timeout')), 10000)),
     ]);
     
@@ -240,7 +244,7 @@ router.get('/fuzzy-suggest', async (req, res) => {
     if (!query) return res.json({ success: true, suggestion: null });
 
     // Pull distinct product names to run Levenshtein against
-    const names = await Product.distinct('name');
+    const names = await Product.distinct('name', IN_SHOP);
     const candidates = names.map(n => ({ term: n, source: n }));
 
     const match = bestFuzzyMatch(query, candidates);

@@ -20,11 +20,11 @@ router.get('/', authMiddleware, async (req, res) => {
     // No activity yet — show wishlisted items only, or empty
     if (!activity || (activity.searches.length === 0 && activity.purchases.length === 0)) {
       if (wishlistItems.length === 0) return res.json({ success: true, products: [] });
-      const wishlistProds = await Product.find({ id: { $in: [...wishlistedIds] } }).lean();
+      const wishlistProds = await Product.find({ id: { $in: [...wishlistedIds] }, stock: { $ne: 'Out of Stock' } }).lean();
       return res.json({ success: true, products: wishlistProds.slice(0, 8) });
     }
 
-    const allProducts = await Product.find({}).lean();
+    const allProducts = await Product.find({ stock: { $ne: 'Out of Stock' } }).lean();
 
     // ── Build scoring signals ──────────────────────────────────────────────────
 

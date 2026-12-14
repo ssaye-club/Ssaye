@@ -596,9 +596,11 @@ export default function ProductDetail() {
                   <button className="mp-qty-btn mp-qty-btn--add" onClick={addToCart}>+</button>
                 </div>
               ) : (
-                <button className="pdp-add-btn" onClick={addToCart}>Add to Cart</button>
+                <button className="pdp-add-btn" onClick={addToCart} disabled={product.stock === 'Out of Stock'}>
+                  {product.stock === 'Out of Stock' ? 'Out of Stock' : 'Add to Cart'}
+                </button>
               )}
-              <button className="pdp-buynow-btn" onClick={handleBuyNow}>Buy Now</button>
+              {product.stock !== 'Out of Stock' && <button className="pdp-buynow-btn" onClick={handleBuyNow}>Buy Now</button>}
               {!isVendor && (
                 <button className="pdp-sub-btn" onClick={() => { if (!isAuthenticated()) { setShowLogin(true); return; } setSubOpen(true); }}>
                   🔄 Subscribe &amp; Save

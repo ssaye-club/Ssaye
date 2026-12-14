@@ -2414,3 +2414,5 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+.mp-cart-row-oos { margin: 4px 0 0; font-size: 0.78rem; font-weight: 700; color: #dc2626; }

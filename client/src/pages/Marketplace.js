@@ -185,7 +185,7 @@ function ProductCard({ product, qty, onAdd, onRemove, onViewDetails, onBuyNow, i
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : null;
-  const outOfStock = product.stock === 0;
+  const outOfStock = product.stock === 'Out of Stock';
   const [imgError, setImgError] = useState(false);
   const showImage = product.imageUrl && !imgError;
 
@@ -445,6 +445,9 @@ function CartPage({ cart, products, loadingItems, onAdd, onRemove, onClearItem, 
                   <p className="mp-cart-row-brand">{product.brand.toUpperCase()}</p>
                   <p className="mp-cart-row-name">{product.name}</p>
                   <p className="mp-cart-row-unit">${product.price.toFixed(2)} each</p>
+                  {product.stock === 'Out of Stock' && (
+                    <p className="mp-cart-row-oos">Out of stock — please remove it to check out</p>
+                  )}
                 </div>
                 <div className="mp-cart-row-controls">
                   <div className="mp-qty-row">
@@ -605,7 +608,7 @@ function SuggestedForYou({ products, cart, onAdd, onRemove, onViewDetails, onBuy
                 <p className="mp-brand">{p.brand}</p>
                 <p className="mp-sug-name" onClick={() => onViewDetails(p)}>{p.name}</p>
                 <p className="mp-sug-price">${p.price.toFixed(2)}</p>
-                {p.stock === 0 ? (
+                {p.stock === 'Out of Stock' ? (
                   <button className="mp-sug-add mp-add-btn--disabled" disabled aria-disabled="true">Out of Stock</button>
                 ) : qty > 0 ? (
                   <div className="mp-qty-row mp-sug-qty">
@@ -616,7 +619,7 @@ function SuggestedForYou({ products, cart, onAdd, onRemove, onViewDetails, onBuy
                 ) : (
                   <button className="mp-sug-add" onClick={() => onAdd(p)}>Add to Cart</button>
                 )}
-                {p.stock !== 0 && (
+                {p.stock !== 'Out of Stock' && (
                   <button className="mp-buy-now-btn mp-sug-buynow" onClick={() => onBuyNow(p)}>Buy Now</button>
                 )}
               </div>
@@ -937,7 +940,7 @@ function Marketplace() {
 
   const addToCart = (product) => {
     if (!isAuthenticated()) { setShowLoginPrompt(true); return; }
-    if (product.stock === 0) return;
+    if (product.stock === 'Out of Stock') return;
     setCart((prev) => ({ ...prev, [product.id]: (prev[product.id] || 0) + 1 }));
   };
 
