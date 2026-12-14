@@ -1095,7 +1095,7 @@ function Marketplace() {
             <p className="mp-request-label">🔍 CAN'T FIND IT?</p>
             <p className="mp-request-desc">Request a product or join the waitlist</p>
             <a
-              href="mailto:info@ssayeclub.com?subject=Product%20Request"
+              href="https://docs.google.com/forms/d/e/1FAIpQLSf5WpeR_tzcpllmhIAC-O3eBeZjBT6zVQJA3RexP7Rm5AnPqA/viewform?usp=dialog" target="_blank" rel="noopener noreferrer"
               className="mp-request-btn"
             >
               Request Product
