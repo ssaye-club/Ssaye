@@ -1,6 +1,8 @@
 const Product = require('../models/Product');
 const Coupon  = require('../models/Coupon');
 const User    = require('../models/User');
+const VendorProduct = require('../models/VendorProduct');
+const { vendorObjectId, toStoreProduct } = require('./vendorCatalogue');
 
 const PREMIUM_DISCOUNT_PCT       = 10;   // % off for premium users
 const PREMIUM_DISCOUNT_THRESHOLD = 50;   // minimum subtotal (dollars) to trigger it
@@ -37,9 +39,14 @@ async function priceCart({ userId, items, couponCode }) {
   // Merge repeated products and validate the shape
   const wanted = new Map();
   for (const it of items) {
-    const productId = Number(it?.productId);
+    // Store products have numeric ids, vendor products "vp_…" ids
+    const vendorId  = vendorObjectId(it?.productId);
+    const productId = vendorId ? `vp_${vendorId}` : Number(it?.productId);
     const quantity  = Number(it?.quantity);
-    if (!Number.isInteger(productId) || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QTY_PER_LINE) {
+    if (!vendorId && !Number.isInteger(productId)) {
+      throw new CartError('One of the products in your cart is no longer available. Please refresh and try again.');
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QTY_PER_LINE) {
       throw new CartError(`Each product quantity must be a whole number from 1 to ${MAX_QTY_PER_LINE}.`);
     }
     wanted.set(productId, (wanted.get(productId) || 0) + quantity);
@@ -48,9 +55,15 @@ async function priceCart({ userId, items, couponCode }) {
     if (qty > MAX_QTY_PER_LINE) throw new CartError(`You can order at most ${MAX_QTY_PER_LINE} of one product.`);
   }
 
-  const products = await Product.find({ id: { $in: [...wanted.keys()] } }).lean();
+  const storeIds  = [...wanted.keys()].filter((key) => typeof key === 'number');
+  const vendorIds = [...wanted.keys()].map(vendorObjectId).filter(Boolean);
+  const [products, vendorProducts] = await Promise.all([
+    storeIds.length  ? Product.find({ id: { $in: storeIds } }).lean() : [],
+    vendorIds.length ? VendorProduct.find({ _id: { $in: vendorIds }, isListed: true }).lean() : [],
+  ]);
   const byId = new Map();
   for (const p of products) if (!byId.has(p.id)) byId.set(p.id, p);
+  for (const vp of vendorProducts) byId.set(`vp_${vp._id}`, toStoreProduct(vp));
 
   const lines = [];
   for (const [productId, quantity] of wanted) {
@@ -64,6 +77,7 @@ async function priceCart({ userId, items, couponCode }) {
       brand:     p.brand,
       category:  p.category,
       emoji:     p.emoji,
+      vendor:    p.vendor || null,
       unitCents,
       quantity,
       lineCents: unitCents * quantity,
@@ -116,6 +130,7 @@ async function priceCart({ userId, items, couponCode }) {
       brand:     l.brand,
       category:  l.category,
       emoji:     l.emoji,
+      vendor:    l.vendor,
       price:     dollars(l.unitCents),
       quantity:  l.quantity,
       lineTotal: dollars(l.lineCents),

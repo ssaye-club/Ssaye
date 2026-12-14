@@ -373,7 +373,7 @@ function OrdersTable({ orders, onStatusChange, onChargeBalance }) {
                           <li key={idx} className="mm-item-row">
                             <span className="mm-item-emoji">{item.emoji}</span>
                             <span className="mm-item-name">{item.name}</span>
-                            <span className="mm-item-brand">({item.brand})</span>
+                            <span className="mm-item-brand">({item.brand}){item.vendor ? ` · from ${item.vendor}` : ''}</span>
                             <span className="mm-item-qty">× {item.quantity}</span>
                             <span className="mm-item-total">${item.lineTotal?.toFixed(2)}</span>
                           </li>

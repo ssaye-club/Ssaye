@@ -145,7 +145,8 @@ async function fulfilCheckout(session, livemode) {
     {
       $push: {
         purchases: {
-          $each: pending.items.map((i) => ({
+          // purchase history (used for recommendations) only tracks numbered store products
+          $each: pending.items.filter((i) => typeof i.productId === 'number').map((i) => ({
             productId:   i.productId,
             name:        i.name,
             category:    i.category,

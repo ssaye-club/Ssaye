@@ -209,18 +209,20 @@ function ProductCard({ product, qty, onAdd, onRemove, onViewDetails, onBuyNow, i
           <span className="mp-badge mp-badge-halal">Halal</span>
         ) : null}
 
-        {/* Top-right: wishlist heart */}
-        <button
-          className={`mp-card-heart${isWishlisted ? ' mp-card-heart--active' : ''}`}
-          onClick={(e) => { e.stopPropagation(); onToggleWishlist(product); }}
-          aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24"
-            fill={isWishlisted ? 'currentColor' : 'none'}
-            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-          </svg>
-        </button>
+        {/* Top-right: wishlist heart (the wishlist only holds store products) */}
+        {!product.isVendorProduct && (
+          <button
+            className={`mp-card-heart${isWishlisted ? ' mp-card-heart--active' : ''}`}
+            onClick={(e) => { e.stopPropagation(); onToggleWishlist(product); }}
+            aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24"
+              fill={isWishlisted ? 'currentColor' : 'none'}
+              stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
+          </button>
+        )}
 
         {/* Real product image — emoji shown as fallback if URL missing or fails */}
         {showImage ? (

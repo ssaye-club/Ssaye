@@ -356,8 +356,12 @@ export default function ProductDetail() {
       .finally(() => setProdLoad(false));
   }, [id]);
 
+  // Vendor products ("vp_…") have no price comparison, reviews or subscriptions
+  const isVendor = String(id).startsWith('vp_');
+
   // Fetch comparison data
   useEffect(() => {
+    if (String(id).startsWith('vp_')) { setCompData(null); setCompLoad(false); return; }
     setCompLoad(true); setCompErr(null);
     fetch(`${API_URL}/api/compare/${id}`)
       .then(r => r.json())
@@ -368,6 +372,7 @@ export default function ProductDetail() {
 
   // Fetch reviews
   useEffect(() => {
+    if (String(id).startsWith('vp_')) { setReviews([]); setReviewsLoad(false); return; }
     setReviewsLoad(true);
     fetch(`${API_URL}/api/reviews/${id}`)
       .then(r => r.json())
@@ -594,9 +599,11 @@ export default function ProductDetail() {
                 <button className="pdp-add-btn" onClick={addToCart}>Add to Cart</button>
               )}
               <button className="pdp-buynow-btn" onClick={handleBuyNow}>Buy Now</button>
-              <button className="pdp-sub-btn" onClick={() => { if (!isAuthenticated()) { setShowLogin(true); return; } setSubOpen(true); }}>
-                🔄 Subscribe &amp; Save
-              </button>
+              {!isVendor && (
+                <button className="pdp-sub-btn" onClick={() => { if (!isAuthenticated()) { setShowLogin(true); return; } setSubOpen(true); }}>
+                  🔄 Subscribe &amp; Save
+                </button>
+              )}
             </div>
             {qty > 0 && <p className="pdp-in-cart">{qty} in your cart</p>}
           </div>
@@ -615,47 +622,49 @@ export default function ProductDetail() {
           />
 
           {/* Price comparison */}
-          <section className="pd-section">
-            <h2 className="pd-section-title">💰 Price Comparison</h2>
-            <p className="pd-section-sub">Ssaye vs. market estimates</p>
+          {!isVendor && (
+            <section className="pd-section">
+              <h2 className="pd-section-title">💰 Price Comparison</h2>
+              <p className="pd-section-sub">Ssaye vs. market estimates</p>
 
-            {compLoad && <div className="pd-loading"><div className="mp-spinner" /><p>Fetching live market prices…</p></div>}
-            {compErr  && <div className="pd-error"><span>⚠️</span> {compErr}</div>}
+              {compLoad && <div className="pd-loading"><div className="mp-spinner" /><p>Fetching live market prices…</p></div>}
+              {compErr  && <div className="pd-error"><span>⚠️</span> {compErr}</div>}
 
-            {!compLoad && !compErr && comparison && (
-              <>
-                <div className={`pd-verdict ${verdictCfg.cls}`}>
-                  <span className="pd-verdict-label">{verdictCfg.label}</span>
-                  <span className="pd-verdict-text">{comparison.verdictText}</span>
-                </div>
-                <div className="pd-price-chart">
-                  <PriceBar label="🛒 Ssaye Price" price={comparison.ssayePrice} ssayePrice={comparison.ssayePrice} maxPrice={maxPrice} isSSaye />
-                  {marketPrices.map(m => (
-                    <PriceBar key={m.source} label={m.source} price={m.price} ssayePrice={comparison.ssayePrice} maxPrice={maxPrice} isSSaye={false} />
-                  ))}
-                </div>
-                {comparison.savings > 0 && (
-                  <div className="pd-savings-banner">
-                    <span className="pd-savings-icon">💸</span>
-                    <span>Save <strong>${comparison.savings.toFixed(2)}</strong> ({comparison.savingsPct}%) buying from Ssaye vs. retail</span>
+              {!compLoad && !compErr && comparison && (
+                <>
+                  <div className={`pd-verdict ${verdictCfg.cls}`}>
+                    <span className="pd-verdict-label">{verdictCfg.label}</span>
+                    <span className="pd-verdict-text">{comparison.verdictText}</span>
                   </div>
-                )}
-                {comparison.googlePrices?.length > 0 && (
-                  <div className="pd-google-prices">
-                    <p className="pd-google-title">🔍 Prices found online</p>
-                    <div className="pd-google-chips">
-                      {[...new Set(comparison.googlePrices)].slice(0, 6).map((p, i) => (
-                        <span key={i} className="pd-google-chip">{p}</span>
-                      ))}
+                  <div className="pd-price-chart">
+                    <PriceBar label="🛒 Ssaye Price" price={comparison.ssayePrice} ssayePrice={comparison.ssayePrice} maxPrice={maxPrice} isSSaye />
+                    {marketPrices.map(m => (
+                      <PriceBar key={m.source} label={m.source} price={m.price} ssayePrice={comparison.ssayePrice} maxPrice={maxPrice} isSSaye={false} />
+                    ))}
+                  </div>
+                  {comparison.savings > 0 && (
+                    <div className="pd-savings-banner">
+                      <span className="pd-savings-icon">💸</span>
+                      <span>Save <strong>${comparison.savings.toFixed(2)}</strong> ({comparison.savingsPct}%) buying from Ssaye vs. retail</span>
                     </div>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
+                  )}
+                  {comparison.googlePrices?.length > 0 && (
+                    <div className="pd-google-prices">
+                      <p className="pd-google-title">🔍 Prices found online</p>
+                      <div className="pd-google-chips">
+                        {[...new Set(comparison.googlePrices)].slice(0, 6).map((p, i) => (
+                          <span key={i} className="pd-google-chip">{p}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
 
           {/* Nutritional info */}
-          {!compLoad && !compErr && (
+          {!isVendor && !compLoad && !compErr && (
             <section className="pd-section">
               <h2 className="pd-section-title">🥗 Nutritional Intelligence</h2>
               <p className="pd-section-sub">Data sourced from Open Food Facts</p>
@@ -708,87 +717,91 @@ export default function ProductDetail() {
                   {product.stock}
                 </span>
               </div>
-              <div className="pd-detail-item"><span className="pd-detail-key">Rating</span><span className="pd-detail-val">{product.rating} / 5 ⭐</span></div>
+              {isVendor
+                ? <div className="pd-detail-item"><span className="pd-detail-key">Sold by</span><span className="pd-detail-val">{product.vendor}</span></div>
+                : <div className="pd-detail-item"><span className="pd-detail-key">Rating</span><span className="pd-detail-val">{product.rating} / 5 ⭐</span></div>}
             </div>
           </section>
 
           {/* Customer Reviews */}
-          <section className="pd-section rev-section">
-            <h2 className="pd-section-title">💬 Customer Reviews</h2>
-            <p className="pd-section-sub">{reviews.length} {reviews.length === 1 ? 'review' : 'reviews'} for this product</p>
+          {!isVendor && (
+            <section className="pd-section rev-section">
+              <h2 className="pd-section-title">💬 Customer Reviews</h2>
+              <p className="pd-section-sub">{reviews.length} {reviews.length === 1 ? 'review' : 'reviews'} for this product</p>
 
-            {/* Submit form */}
-            <div className="rev-form">
-              <p className="rev-form-title">{isAuthenticated() ? 'Write a Review' : 'Sign in to leave a review'}</p>
+              {/* Submit form */}
+              <div className="rev-form">
+                <p className="rev-form-title">{isAuthenticated() ? 'Write a Review' : 'Sign in to leave a review'}</p>
 
-              {/* Star picker */}
-              <div className="rev-star-picker">
-                {[1,2,3,4,5].map(s => (
+                {/* Star picker */}
+                <div className="rev-star-picker">
+                  {[1,2,3,4,5].map(s => (
+                    <button
+                      key={s}
+                      type="button"
+                      className={`rev-star-btn ${s <= (reviewHover || reviewRating) ? 'rev-star-btn--filled' : ''}`}
+                      onClick={() => { if (isAuthenticated()) setReviewRating(s); else setShowLogin(true); }}
+                      onMouseEnter={() => isAuthenticated() && setReviewHover(s)}
+                      onMouseLeave={() => setReviewHover(0)}
+                      aria-label={`${s} star`}
+                    >★</button>
+                  ))}
+                  {reviewRating > 0 && (
+                    <span className="rev-rating-label">
+                      {['', 'Poor', 'Fair', 'Good', 'Great', 'Excellent'][reviewRating]}
+                    </span>
+                  )}
+                </div>
+
+                <textarea
+                  className="rev-textarea"
+                  placeholder={isAuthenticated() ? 'Share your experience with this product…' : 'Sign in to write a review'}
+                  value={reviewBody}
+                  onChange={e => setReviewBody(e.target.value)}
+                  maxLength={1000}
+                  rows={4}
+                  disabled={!isAuthenticated()}
+                  onClick={() => { if (!isAuthenticated()) setShowLogin(true); }}
+                />
+                <div className="rev-form-footer">
+                  <span className="rev-char-count">{reviewBody.length}/1000</span>
                   <button
-                    key={s}
-                    type="button"
-                    className={`rev-star-btn ${s <= (reviewHover || reviewRating) ? 'rev-star-btn--filled' : ''}`}
-                    onClick={() => { if (isAuthenticated()) setReviewRating(s); else setShowLogin(true); }}
-                    onMouseEnter={() => isAuthenticated() && setReviewHover(s)}
-                    onMouseLeave={() => setReviewHover(0)}
-                    aria-label={`${s} star`}
-                  >★</button>
-                ))}
-                {reviewRating > 0 && (
-                  <span className="rev-rating-label">
-                    {['', 'Poor', 'Fair', 'Good', 'Great', 'Excellent'][reviewRating]}
-                  </span>
-                )}
+                    className="rev-submit-btn"
+                    onClick={submitReview}
+                    disabled={reviewSaving || !isAuthenticated()}
+                  >
+                    {reviewSaving ? 'Submitting…' : 'Submit Review'}
+                  </button>
+                </div>
+                {reviewErr && <p className="rev-error">{reviewErr}</p>}
+                {reviewOk  && <p className="rev-success">Your review has been submitted!</p>}
               </div>
 
-              <textarea
-                className="rev-textarea"
-                placeholder={isAuthenticated() ? 'Share your experience with this product…' : 'Sign in to write a review'}
-                value={reviewBody}
-                onChange={e => setReviewBody(e.target.value)}
-                maxLength={1000}
-                rows={4}
-                disabled={!isAuthenticated()}
-                onClick={() => { if (!isAuthenticated()) setShowLogin(true); }}
-              />
-              <div className="rev-form-footer">
-                <span className="rev-char-count">{reviewBody.length}/1000</span>
-                <button
-                  className="rev-submit-btn"
-                  onClick={submitReview}
-                  disabled={reviewSaving || !isAuthenticated()}
-                >
-                  {reviewSaving ? 'Submitting…' : 'Submit Review'}
-                </button>
-              </div>
-              {reviewErr && <p className="rev-error">{reviewErr}</p>}
-              {reviewOk  && <p className="rev-success">Your review has been submitted!</p>}
-            </div>
-
-            {/* Review list */}
-            {reviewsLoad ? (
-              <div className="pd-loading"><div className="mp-spinner" /><p>Loading reviews…</p></div>
-            ) : reviews.length === 0 ? (
-              <p className="rev-empty">No reviews yet. Be the first to review this product!</p>
-            ) : (
-              <div className="rev-list">
-                {reviews.map(r => (
-                  <div key={r._id} className="rev-card">
-                    <div className="rev-card-header">
-                      <span className="rev-author">{r.userName}</span>
-                      <span className="rev-stars">
-                        {[1,2,3,4,5].map(s => (
-                          <span key={s} className={s <= r.rating ? 'mp-star filled' : 'mp-star'}>★</span>
-                        ))}
-                      </span>
-                      <span className="rev-date">{new Date(r.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+              {/* Review list */}
+              {reviewsLoad ? (
+                <div className="pd-loading"><div className="mp-spinner" /><p>Loading reviews…</p></div>
+              ) : reviews.length === 0 ? (
+                <p className="rev-empty">No reviews yet. Be the first to review this product!</p>
+              ) : (
+                <div className="rev-list">
+                  {reviews.map(r => (
+                    <div key={r._id} className="rev-card">
+                      <div className="rev-card-header">
+                        <span className="rev-author">{r.userName}</span>
+                        <span className="rev-stars">
+                          {[1,2,3,4,5].map(s => (
+                            <span key={s} className={s <= r.rating ? 'mp-star filled' : 'mp-star'}>★</span>
+                          ))}
+                        </span>
+                        <span className="rev-date">{new Date(r.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                      </div>
+                      <p className="rev-body">{r.body}</p>
                     </div>
-                    <p className="rev-body">{r.body}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
         </div>
         </div>{/* end pdp-main */}

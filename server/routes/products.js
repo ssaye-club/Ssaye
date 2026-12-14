@@ -5,6 +5,7 @@ const Product = require('../models/Product');
 const VendorProduct  = require('../models/VendorProduct');
 const UserActivity   = require('../models/UserActivity');
 const User           = require('../models/User');
+const { vendorObjectId, toStoreProduct } = require('../utils/vendorCatalogue');
 const authMiddleware = require('../middleware/auth');
 
 const PAGE_SIZE = 40;
@@ -145,27 +146,8 @@ router.get('/', async (req, res) => {
       new Promise((_, reject) => setTimeout(() => reject(new Error('Query timeout')), 15000)),
     ]);
 
-    // Normalise vendor products to the same shape the frontend expects
-    const normalisedVendor = vendorProducts.map((vp) => ({
-      id: `vp_${vp._id}`,           // string id so it never clashes with numeric CSV ids
-      _id: vp._id,
-      name: vp.name,
-      brand: vp.brand,
-      category: vp.category,
-      price: vp.price,
-      originalPrice: vp.originalPrice || null,
-      rating: vp.rating || 0,
-      reviews: vp.reviews || 0,
-      stock: vp.stock,
-      emoji: vp.emoji || '🛒',
-      // Only surface a badge if the matching product cert is verified
-      badge: (vp.badge && vp.certifications?.some(c => c.certType === vp.badge && c.status === 'verified'))
-        ? vp.badge
-        : null,
-      imageUrl: vp.imageData || vp.imageUrl || null,
-      vendor: vp.vendorBusinessName,
-      isVendorProduct: true,
-    }));
+    // Same shape the frontend expects
+    const normalisedVendor = vendorProducts.map(toStoreProduct);
 
     // Merge and sort the combined list
     const allProducts = [...csvProducts, ...normalisedVendor];
@@ -282,7 +264,14 @@ router.get('/fuzzy-suggest', async (req, res) => {
 // @access  Public
 router.get('/:id', async (req, res) => {
   try {
-    const product = await Product.findOne({ id: Number(req.params.id) });
+    const vendorId = vendorObjectId(req.params.id);
+    if (vendorId) {
+      const vp = await VendorProduct.findOne({ _id: vendorId, isListed: true }).lean();
+      if (!vp) return res.status(404).json({ success: false, message: 'Product not found' });
+      return res.json({ success: true, product: toStoreProduct(vp) });
+    }
+    const numericId = Number(req.params.id);
+    const product = Number.isInteger(numericId) ? await Product.findOne({ id: numericId }) : null;
     if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
     res.json({ success: true, product });
   } catch (error) {
@@ -308,10 +297,12 @@ router.patch('/:id/description', authMiddleware, async (req, res) => {
     if (text.length > DESCRIPTION_MAX) {
       return res.status(400).json({ success: false, message: `Please keep the description under ${DESCRIPTION_MAX} characters.` });
     }
+    const vendorId = vendorObjectId(req.params.id);
     const id = Number(req.params.id);
-    const product = Number.isInteger(id)
-      ? await Product.findOneAndUpdate({ id }, { $set: { description: text } }, { new: true }).lean()
-      : null;
+    const update = { $set: { description: text } };
+    let product = null;
+    if (vendorId) product = await VendorProduct.findByIdAndUpdate(vendorId, update, { new: true }).lean();
+    else if (Number.isInteger(id)) product = await Product.findOneAndUpdate({ id }, update, { new: true }).lean();
     if (!product) return res.status(404).json({ success: false, message: 'Product not found.' });
     res.json({ success: true, description: product.description });
   } catch (error) {
