@@ -160,12 +160,8 @@ export default function MarketplaceHero() {
         )}
 
         <div className="mp-hero-content">
-          <h1 className="mp-hero-title">SSAYE GROCERY CLUB</h1>
-          <p className="mp-hero-tagline">Empowering communities through authentic South Asian flavours</p>
-          <p className="mp-hero-subtitle">
-            Ssaye Grocery Club delivers an authentic South Asian shopping experience — fresh produce,
-            premium spices, trusted brands and frozen favourites, all in one place.
-          </p>
+          <h1 className="mp-hero-title">SSAYE MARKETPLACE</h1>
+          <p className="mp-hero-tagline">For food and household supplies</p>
         </div>
       </div>
     </section>
