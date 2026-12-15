@@ -25,6 +25,9 @@ const CATEGORIES = [
   "Fresh Produce",
   "Meat & Seafood",
   "Pooja Items",
+  "Nuts, Dry Fruits & Seeds",
+  "Noodles & Ready to Eat",
+  "Personal Care & Health",
 ];
 
 const CATEGORY_ICONS = {
@@ -42,6 +45,9 @@ const CATEGORY_ICONS = {
   "Fresh Produce":        "🥬",
   "Meat & Seafood":       "🥩",
   "Pooja Items":          "🪔",
+  "Nuts, Dry Fruits & Seeds": "🥜",
+  "Noodles & Ready to Eat":   "🍜",
+  "Personal Care & Health":   "🧴",
 };
 
 const VERDICT_CONFIG = {

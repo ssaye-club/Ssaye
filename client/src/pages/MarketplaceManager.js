@@ -593,7 +593,7 @@ function SubscriptionsTab({ token }) {
 
 // ─── Inventory Tab ────────────────────────────────────────────────────────────
 const STOCK_COLORS = { 'In Stock': '#10b981', 'Low': '#f59e0b', 'Out of Stock': '#ef4444' };
-const CATEGORIES_LIST = ['All Products','Dal & Lentils','Rice & Grains','Spices & Masala','Atta & Flour','Oils & Ghee','Snacks & Namkeen','Pickles & Chutneys','Frozen Foods','Dairy & Paneer','Tea, Coffee & Drinks','Sweets & Mithai','Fresh Produce','Meat & Seafood','Pooja Items'];
+const CATEGORIES_LIST = ['All Products','Dal & Lentils','Rice & Grains','Spices & Masala','Atta & Flour','Oils & Ghee','Snacks & Namkeen','Pickles & Chutneys','Frozen Foods','Dairy & Paneer','Tea, Coffee & Drinks','Sweets & Mithai','Fresh Produce','Meat & Seafood','Pooja Items','Nuts, Dry Fruits & Seeds','Noodles & Ready to Eat','Personal Care & Health'];
 const PAGE_SIZE = 50;
 
 function InventoryTab({ token }) {
@@ -757,7 +757,16 @@ function InventoryTab({ token }) {
         <div className="inv-import-banner inv-import-banner--success">
           {importResult.cleared != null
             ? <>🗑 Cleared <strong>{importResult.cleared.toLocaleString()}</strong> products. Upload a fresh CSV to repopulate.</>
-            : <>✅ Import complete — <strong>{importResult.inserted}</strong> new, <strong>{importResult.updated}</strong> updated, <strong>{importResult.skipped}</strong> skipped.</>
+            : <>✅ Import complete — <strong>{importResult.inserted}</strong> new, <strong>{importResult.updated}</strong> updated, <strong>{importResult.skipped}</strong> skipped.
+                {importResult.notes?.length > 0 && (
+                  <details style={{ marginTop: 6 }}>
+                    <summary style={{ cursor: 'pointer' }}>{importResult.notes.length} thing{importResult.notes.length !== 1 ? 's' : ''} to check</summary>
+                    <ul style={{ margin: '6px 0 0 18px', fontSize: '0.8rem' }}>
+                      {importResult.notes.map((n, i) => <li key={i}>{n}</li>)}
+                    </ul>
+                  </details>
+                )}
+              </>
           }
           <button className="inv-banner-close" onClick={() => setImportResult(null)}>✕</button>
         </div>
@@ -772,8 +781,12 @@ function InventoryTab({ token }) {
       {/* ── CSV format guide ── */}
       <div className="inv-csv-guide">
         <span className="inv-csv-guide-label">📋 CSV format:</span>
-        <code>ItemNum, ItemName, In_Stock, Price[, Vendor]</code>
-        <span className="inv-csv-guide-note">Categories are auto-detected. Vendor column is optional.</span>
+        <code>SKU, Category, Brand, Product, Size, Retail Price (USD)[, Price Type, Your Cost (USD)]</code>
+        <span className="inv-csv-guide-note">
+          Needs at least Product and Retail Price. Save the price list's “Product List” sheet as CSV. Existing products are matched by SKU and updated; the rest are added.
+          {' '}<a href="/ssaye-catalogue-template.csv" download>Download a template</a>.
+          {' '}The older ItemNum, ItemName, In_Stock, Price[, Vendor] format still works.
+        </span>
       </div>
 
       {/* ── Stock summary chips ── */}
@@ -820,6 +833,7 @@ function InventoryTab({ token }) {
               <th>Product</th>
               <th>Category</th>
               <th>Price</th>
+              <th>Cost · Margin</th>
               <th>Stock Status</th>
               <th>Change Status</th>
               <th>Updated</th>
@@ -827,9 +841,9 @@ function InventoryTab({ token }) {
           </thead>
           <tbody>
             {loading && products.length === 0 ? (
-              <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>Loading…</td></tr>
+              <tr><td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>Loading…</td></tr>
             ) : products.length === 0 ? (
-              <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>No products match your filters.</td></tr>
+              <tr><td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>No products match your filters.</td></tr>
             ) : products.map(p => (
               <tr key={p._id || p.id}>
                 <td><span style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: '#94a3b8' }}>{p.itemNum || p.id}</span></td>
@@ -843,7 +857,17 @@ function InventoryTab({ token }) {
                   </div>
                 </td>
                 <td><span className="mm-category-chip">{p.category}</span></td>
-                <td><strong>${p.price.toFixed(2)}</strong></td>
+                <td>
+                  <strong>${p.price.toFixed(2)}</strong>
+                  {/^estimate/i.test(p.priceType || '') && (
+                    <div title="This price is an estimate from the price list — confirm it with your distributor" style={{ fontSize: '0.68rem', color: '#d97706' }}>estimate</div>
+                  )}
+                </td>
+                <td style={{ fontSize: '0.8rem', color: '#475569' }}>
+                  {p.cost != null && p.price > 0
+                    ? <>${p.cost.toFixed(2)} · <strong>{(((p.price - p.cost) / p.price) * 100).toFixed(1)}%</strong></>
+                    : <span style={{ color: '#cbd5e1' }}>—</span>}
+                </td>
                 <td>
                   <span className="mm-status-badge" style={{ background: STOCK_COLORS[p.stock] + '22', color: STOCK_COLORS[p.stock], borderColor: STOCK_COLORS[p.stock] + '55' }}>
                     {p.stock}

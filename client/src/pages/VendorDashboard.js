@@ -8,6 +8,7 @@ const CATEGORIES = [
   'Dal & Lentils','Rice & Grains','Spices & Masala','Atta & Flour','Oils & Ghee',
   'Snacks & Namkeen','Pickles & Chutneys','Frozen Foods','Dairy & Paneer',
   'Tea, Coffee & Drinks','Sweets & Mithai','Fresh Produce','Meat & Seafood','Pooja Items',
+  'Nuts, Dry Fruits & Seeds','Noodles & Ready to Eat','Personal Care & Health',
 ];
 
 const CATEGORY_EMOJI = {
@@ -15,6 +16,7 @@ const CATEGORY_EMOJI = {
   'Oils & Ghee':'🫙','Snacks & Namkeen':'🍿','Pickles & Chutneys':'🥭','Frozen Foods':'❄️',
   'Dairy & Paneer':'🧀','Tea, Coffee & Drinks':'☕','Sweets & Mithai':'🍮',
   'Fresh Produce':'🥬','Meat & Seafood':'🥩','Pooja Items':'🪔',
+  'Nuts, Dry Fruits & Seeds':'🥜','Noodles & Ready to Eat':'🍜','Personal Care & Health':'🧴',
 };
 
 const STOCK_COLORS = {
@@ -71,12 +73,18 @@ function CSVImport({ token, onDone }) {
       if (!h.length || !r.length) { setError('CSV appears empty or malformed'); return; }
       setHeaders(h);
       setRows(r);
-      // Auto-map: match CSV header to expected column by exact or case-insensitive match
+      // Auto-map: match each header to a field, ignoring case and punctuation.
+      // Also knows the price list's names (Product, Size, Retail Price (USD)).
+      const simple = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const AKA = {
+        ItemName: ['itemname', 'name', 'product', 'productname'],
+        Price:    ['price', 'retailpriceusd', 'retailprice'],
+        Unit:     ['unit', 'size'],
+      };
       const autoMap = {};
       CSV_COLUMNS.forEach(col => {
-        const match = h.find(hh => hh.toLowerCase() === col.toLowerCase()
-          || hh.toLowerCase() === (col === 'ItemName' ? 'name' : col.toLowerCase())
-          || hh.toLowerCase() === (col === 'Price' ? 'price' : col.toLowerCase()));
+        const names = AKA[col] || [simple(col)];
+        const match = names.map(n => h.find(hh => simple(hh) === n)).find(Boolean);
         autoMap[col] = match || '';
       });
       setMapping(autoMap);
@@ -241,6 +249,8 @@ function CSVImport({ token, onDone }) {
 
       <div className="vd-csv-format-hint">
         <strong>Expected columns:</strong> ItemName, Brand, Category, Price, OriginalPrice, Unit, Stock, Description, Badge
+        <br />
+        The price list format also works: Product, Brand, Category, Size, Retail Price (USD).
         <br />
         <strong>Required:</strong> ItemName, Brand, Category, Price &nbsp;·&nbsp;
         <strong>Stock values:</strong> In Stock / Low / Out of Stock
