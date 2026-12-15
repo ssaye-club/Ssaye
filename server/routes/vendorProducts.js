@@ -4,18 +4,7 @@ const { body, validationResult } = require('express-validator');
 const VendorProduct = require('../models/VendorProduct');
 const vendorAuth    = require('../middleware/vendorAuth');
 
-const CATEGORIES = [
-  'Dal & Lentils','Rice & Grains','Spices & Masala','Atta & Flour','Oils & Ghee',
-  'Snacks & Namkeen','Pickles & Chutneys','Frozen Foods','Dairy & Paneer',
-  'Tea, Coffee & Drinks','Sweets & Mithai','Fresh Produce','Meat & Seafood','Pooja Items',
-];
-
-const CATEGORY_EMOJI_SERVER = {
-  'Dal & Lentils':'🫘','Rice & Grains':'🌾','Spices & Masala':'🌶️','Atta & Flour':'🌾',
-  'Oils & Ghee':'🫙','Snacks & Namkeen':'🍿','Pickles & Chutneys':'🥭','Frozen Foods':'❄️',
-  'Dairy & Paneer':'🧀','Tea, Coffee & Drinks':'☕','Sweets & Mithai':'🍮',
-  'Fresh Produce':'🥬','Meat & Seafood':'🥩','Pooja Items':'🪔',
-};
+const { CATEGORIES, CATEGORY_EMOJI: CATEGORY_EMOJI_SERVER, normalizeCategory } = require('../utils/categories');
 
 // ── GET /api/vendor/products  — list own products ────────────────────────────
 router.get('/', vendorAuth, async (req, res) => {
@@ -96,8 +85,8 @@ router.post('/bulk', vendorAuth, async (req, res) => {
     if (!Array.isArray(products) || products.length === 0) {
       return res.status(400).json({ success: false, message: 'No products provided' });
     }
-    if (products.length > 500) {
-      return res.status(400).json({ success: false, message: 'Maximum 500 products per upload' });
+    if (products.length > 2000) {
+      return res.status(400).json({ success: false, message: 'Maximum 2000 products per upload' });
     }
 
     const docs = [];
@@ -107,7 +96,8 @@ router.post('/bulk', vendorAuth, async (req, res) => {
       const name  = (row.name  || '').trim();
       const brand = (row.brand || '').trim();
       const price = parseFloat(row.price);
-      const category = (row.category || '').trim();
+      // Accepts the shop's own names and the price list's ("Spices & Masalas", "Rice", …)
+      const category = normalizeCategory(row.category) || (row.category || '').trim();
 
       if (!name)                         { errors.push(`Row ${i + 1}: name is required`); return; }
       if (!brand)                        { errors.push(`Row ${i + 1}: brand is required`); return; }

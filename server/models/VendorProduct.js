@@ -1,21 +1,6 @@
 const mongoose = require('mongoose');
 
-const CATEGORIES = [
-  'Dal & Lentils',
-  'Rice & Grains',
-  'Spices & Masala',
-  'Atta & Flour',
-  'Oils & Ghee',
-  'Snacks & Namkeen',
-  'Pickles & Chutneys',
-  'Frozen Foods',
-  'Dairy & Paneer',
-  'Tea, Coffee & Drinks',
-  'Sweets & Mithai',
-  'Fresh Produce',
-  'Meat & Seafood',
-  'Pooja Items',
-];
+const { CATEGORIES } = require('../utils/categories');
 
 const vendorProductSchema = new mongoose.Schema(
   {

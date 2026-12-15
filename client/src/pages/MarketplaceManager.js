@@ -596,6 +596,14 @@ const STOCK_COLORS = { 'In Stock': '#10b981', 'Low': '#f59e0b', 'Out of Stock': 
 const CATEGORIES_LIST = ['All Products','Dal & Lentils','Rice & Grains','Spices & Masala','Atta & Flour','Oils & Ghee','Snacks & Namkeen','Pickles & Chutneys','Frozen Foods','Dairy & Paneer','Tea, Coffee & Drinks','Sweets & Mithai','Fresh Produce','Meat & Seafood','Pooja Items','Nuts, Dry Fruits & Seeds','Noodles & Ready to Eat','Personal Care & Health'];
 const PAGE_SIZE = 50;
 
+// The file's bytes as base64 text
+const readAsBase64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(file);
+});
+
 function InventoryTab({ token }) {
   const [products,     setProducts]     = useState([]);
   const [total,        setTotal]        = useState(0);
@@ -666,11 +674,14 @@ function InventoryTab({ token }) {
     if (!file) return;
     setImporting(true); setImportResult(null); setImportError(null);
     try {
-      const csvText = await file.text();
+      // A CSV goes as text; an Excel workbook goes as the file itself (the server reads it)
+      const payload = /\.xlsx$/i.test(file.name)
+        ? { xlsxBase64: await readAsBase64(file) }
+        : { csvText: await file.text() };
       const res = await fetch(`${API_URL}/api/inventory/import`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ csvText }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (data.success) {
@@ -746,18 +757,20 @@ function InventoryTab({ token }) {
             </div>
           )}
           <button className="inv-upload-btn" onClick={() => fileRef.current?.click()} disabled={importing || clearing}>
-            {importing ? '⏳ Importing…' : '📂 Import CSV'}
+            {importing ? '⏳ Importing…' : '📂 Import CSV / Excel'}
           </button>
         </div>
-        <input ref={fileRef} type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={handleFileUpload} />
+        <input ref={fileRef} type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style={{ display: 'none' }} onChange={handleFileUpload} />
       </div>
 
       {/* ── Banners ── */}
       {importResult && (
-        <div className="inv-import-banner inv-import-banner--success">
+        <div className={`inv-import-banner inv-import-banner--${importResult.cleared == null && importResult.inserted + importResult.updated === 0 && importResult.skipped > 0 ? 'error' : 'success'}`}>
           {importResult.cleared != null
             ? <>🗑 Cleared <strong>{importResult.cleared.toLocaleString()}</strong> products. Upload a fresh CSV to repopulate.</>
-            : <>✅ Import complete — <strong>{importResult.inserted}</strong> new, <strong>{importResult.updated}</strong> updated, <strong>{importResult.skipped}</strong> skipped.
+            : <>{importResult.inserted + importResult.updated === 0 && importResult.skipped > 0
+                  ? <>⚠️ Nothing was imported — all <strong>{importResult.skipped}</strong> rows were skipped.</>
+                  : <>✅ Import complete{importResult.sheet ? <> (sheet “{importResult.sheet}”)</> : null} — <strong>{importResult.inserted}</strong> new, <strong>{importResult.updated}</strong> updated, <strong>{importResult.skipped}</strong> skipped.</>}
                 {importResult.notes?.length > 0 && (
                   <details style={{ marginTop: 6 }}>
                     <summary style={{ cursor: 'pointer' }}>{importResult.notes.length} thing{importResult.notes.length !== 1 ? 's' : ''} to check</summary>
@@ -780,10 +793,10 @@ function InventoryTab({ token }) {
 
       {/* ── CSV format guide ── */}
       <div className="inv-csv-guide">
-        <span className="inv-csv-guide-label">📋 CSV format:</span>
+        <span className="inv-csv-guide-label">📋 File format:</span>
         <code>SKU, Category, Brand, Product, Size, Retail Price (USD)[, Price Type, Your Cost (USD)]</code>
         <span className="inv-csv-guide-note">
-          Needs at least Product and Retail Price. Save the price list's “Product List” sheet as CSV. Existing products are matched by SKU and updated; the rest are added.
+          Upload the price list as an Excel file (.xlsx — the “Product List” sheet is read) or as a CSV. Needs at least Product and Retail Price. Existing products are matched by SKU and updated; the rest are added.
           {' '}<a href="/ssaye-catalogue-template.csv" download>Download a template</a>.
           {' '}The older ItemNum, ItemName, In_Stock, Price[, Vendor] format still works.
         </span>

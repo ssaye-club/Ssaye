@@ -1,4 +1,4 @@
-// Reads a product price-list CSV for the Inventory import.
+// Reads a product price list (CSV text, or the rows of an .xlsx sheet) for the Inventory import.
 //
 // Current format (the price-list spreadsheet's "Product List" sheet saved as CSV):
 //   SKU, Category, Brand, Product, Size, Retail Price (USD), Price Type, Source,
@@ -103,8 +103,9 @@ const displayName = (product, size) => {
 
 const MAX_NOTES = 10;
 
-function parseCatalogueCsv(text) {
-  const records = parseCsv(text);
+// `input` is the CSV text, or rows already split into cells (as read from a spreadsheet)
+function parseCatalogueCsv(input) {
+  const records = Array.isArray(input) ? input : parseCsv(input);
   const isBlank = (r) => r.every((c) => !String(c).trim());
 
   const firstIndex = records.findIndex((r) => !isBlank(r));

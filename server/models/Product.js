@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { CATEGORIES } = require('../utils/categories');
 
 const productSchema = new mongoose.Schema(
   {
@@ -19,22 +20,7 @@ const productSchema = new mongoose.Schema(
     category: {
       type: String,
       required: true,
-      enum: [
-        "Dal & Lentils",
-        "Rice & Grains",
-        "Spices & Masala",
-        "Atta & Flour",
-        "Oils & Ghee",
-        "Snacks & Namkeen",
-        "Pickles & Chutneys",
-        "Frozen Foods",
-        "Dairy & Paneer",
-        "Tea, Coffee & Drinks",
-        "Sweets & Mithai",
-        "Fresh Produce",
-        "Meat & Seafood",
-        "Pooja Items",
-      ],
+      enum: CATEGORIES,
     },
     price: {
       type: Number,
@@ -84,6 +70,26 @@ const productSchema = new mongoose.Schema(
       type: String,
       default: null,
       index: true,
+    },
+    // Pack size from the price list, e.g. "7 oz (200 g)". Already part of the name too.
+    size: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    // Kept private: left out of every query unless it is asked for by name
+    // (the Inventory screen does). Never sent to shoppers.
+    priceType: {
+      type: String,
+      default: '',
+      trim: true,
+      select: false,
+    },
+    cost: {
+      type: Number,
+      default: null,
+      min: 0,
+      select: false,
     },
     vendor: {
       type: String,

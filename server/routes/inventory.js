@@ -3,6 +3,9 @@ const router   = express.Router();
 const https    = require('https');
 const Product  = require('../models/Product');
 const authMiddleware = require('../middleware/auth');
+const { CATEGORY_EMOJI, normalizeCategory } = require('../utils/categories');
+const { parseCatalogueCsv, displayName, CatalogueCsvError, MAX_NOTES } = require('../utils/catalogueCsv');
+const { parseCatalogueXlsx } = require('../utils/catalogueXlsx');
 
 const requireSuperAdmin = (req, res, next) => {
   if (!req.user?.isSuperAdmin) return res.status(403).json({ success: false, message: 'Super Admin only' });
@@ -78,6 +81,9 @@ const CATEGORY_RULES = [
   { cat: 'Fresh Produce',       kw: ['okra','bitter melon','karela','eggplant','spinach','methi','curry leaves','green mango','papaya','coconut fresh','tomato','onion','garlic','cabbage','cauliflower','potato','broccoli','lychee','guava','taro','tindora','drumstick'] },
   { cat: 'Meat & Seafood',      kw: ['chicken','goat','lamb','beef','turkey','fish','seafood','mutton','meat','chkn','ckn'] },
   { cat: 'Pooja Items',         kw: ['diya','incense','camphor','agarbatti','kumkum','haldi kumkum','rangoli','holi','pooja','puja','dhoop','sambrani','bindi','sindoor','gangajal','mala'] },
+  { cat: 'Nuts, Dry Fruits & Seeds', kw: ['almond','cashew','pistachio','raisin','walnut','makhana','peanut','anjeer','apricot','dry fruit','dried fig','dates','chia','flax','melon seed'] },
+  { cat: 'Noodles & Ready to Eat',   kw: ['noodle','ready meal','minute khana','instant','ready to eat','vermicelli','pasta'] },
+  { cat: 'Personal Care & Health',   kw: ['hair oil','shampoo','soap','toothpaste','cream','chyawanprash','balm','ayurved','lotion','face wash'] },
 ];
 
 function inferCategory(name) {
@@ -87,13 +93,6 @@ function inferCategory(name) {
   }
   return 'Snacks & Namkeen';
 }
-
-const CATEGORY_EMOJI = {
-  'Dal & Lentils':'🫘','Rice & Grains':'🌾','Spices & Masala':'🌶️','Atta & Flour':'🌾',
-  'Oils & Ghee':'🫙','Snacks & Namkeen':'🍿','Pickles & Chutneys':'🥭','Frozen Foods':'❄️',
-  'Dairy & Paneer':'🧀','Tea, Coffee & Drinks':'☕','Sweets & Mithai':'🍮',
-  'Fresh Produce':'🥬','Meat & Seafood':'🥩','Pooja Items':'🪔',
-};
 
 function stockStatus(qty) {
   if (qty <= 0) return 'Out of Stock';
@@ -111,63 +110,62 @@ function parseBrand(name) {
 }
 
 // ── POST /api/inventory/import — bulk upsert ──────────────────────────────────
+// Reads the price list, sent either as CSV text (csvText) or as an .xlsx file (xlsxBase64).
+// See utils/catalogueCsv.js for the columns. Products are
+// matched on SKU first, then on name; matches are updated, the rest are added.
+// Descriptions, images and ratings already on a product are never touched.
 router.post('/import', authMiddleware, requireSuperAdmin, async (req, res) => {
   try {
-    const { csvText } = req.body;
-    if (!csvText) return res.status(400).json({ success: false, message: 'csvText is required' });
+    const { csvText, xlsxBase64 } = req.body;
+    if (!csvText && !xlsxBase64) return res.status(400).json({ success: false, message: 'No file received.' });
 
-    const lines = csvText.split('\n').map(l => l.trim()).filter(Boolean);
-    if (lines.length < 2) return res.status(400).json({ success: false, message: 'CSV has no data rows' });
-
-    const headerLine = lines[0].toLowerCase();
-    const hasHeader  = headerLine.includes('itemnum');
-    const dataLines  = hasHeader ? lines.slice(1) : lines;
-
-    // Detect column positions from header (supports optional Vendor column)
-    let colItemNum = 0, colName = 1, colStock = 2, colPrice = 3, colVendor = -1;
-    if (hasHeader) {
-      const cols = lines[0].split(',').map(c => c.trim().toLowerCase());
-      colItemNum = cols.findIndex(c => c === 'itemnum');
-      colName    = cols.findIndex(c => c === 'itemname');
-      colStock   = cols.findIndex(c => c === 'in_stock');
-      colPrice   = cols.findIndex(c => c === 'price');
-      colVendor  = cols.findIndex(c => c === 'vendor');
-      if (colItemNum < 0) colItemNum = 0;
-      if (colName    < 0) colName    = 1;
-      if (colStock   < 0) colStock   = 2;
-      if (colPrice   < 0) colPrice   = 3;
+    let parsed;
+    try {
+      parsed = xlsxBase64
+        ? await parseCatalogueXlsx(Buffer.from(String(xlsxBase64), 'base64'))
+        : parseCatalogueCsv(csvText);
+    } catch (err) {
+      if (err instanceof CatalogueCsvError) return res.status(400).json({ success: false, message: err.message });
+      throw err;
     }
+    const { legacy, has, skipped, notes } = parsed;
+    const note = (message) => { if (notes.length < MAX_NOTES) notes.push(message); };
 
-    // Parse all valid rows first
-    const rows = [];
-    let skipped = 0;
-    for (const line of dataLines) {
-      const parts = line.split(',');
-      if (parts.length < 4) { skipped++; continue; }
-      const itemNum  = parts[colItemNum]?.trim() || '';
-      const itemName = parts[colName]?.trim()    || '';
-      const inStock  = parseFloat(parts[colStock]);
-      const price    = parseFloat(parts[colPrice]);
-      const vendor   = colVendor >= 0 ? (parts[colVendor]?.trim() || null) : null;
-      if (!itemName || isNaN(price) || price < 0) { skipped++; continue; }
-      rows.push({ itemNum, itemName, inStock: isNaN(inStock) ? 0 : inStock, price, vendor });
-    }
+    const rows = parsed.rows.map((r) => ({
+      ...r,
+      fullName: displayName(r.name, r.size),
+      rawCategory: r.category,
+      category: normalizeCategory(r.category), // null when blank or not one of ours
+    }));
 
-    if (rows.length === 0) return res.json({ success: true, results: { inserted: 0, updated: 0, skipped } });
+    if (rows.length === 0) return res.json({ success: true, results: { inserted: 0, updated: 0, skipped, guessedCategory: 0, notes, sheet: parsed.sheet } });
 
-    // Load all existing itemNums and names in one query
-    const existingByItemNum = new Map();
-    const existingByName    = new Map();
+    // Existing products, found by SKU or by name
     const existing = await Product.find({
       $or: [
-        { itemNum: { $in: rows.map(r => r.itemNum).filter(Boolean) } },
-        { name:    { $in: rows.map(r => r.itemName) } },
-      ]
+        { itemNum: { $in: rows.map((r) => r.sku).filter(Boolean) } },
+        { name:    { $in: rows.map((r) => r.fullName) } },
+      ],
     }).select('_id id itemNum name');
 
+    const bySku  = new Map();
+    const byName = new Map();
     for (const p of existing) {
-      if (p.itemNum) existingByItemNum.set(p.itemNum, p._id);
-      existingByName.set(p.name.toLowerCase(), p._id);
+      if (p.itemNum) bySku.set(p.itemNum, p._id);
+      byName.set(p.name.toLowerCase(), p._id);
+    }
+
+    // SKU matches first, so a name match can't take a product another row owns by SKU
+    const claimed = new Set();
+    const matchOf = new Map();
+    for (const r of rows) {
+      const id = r.sku && bySku.get(r.sku);
+      if (id && !claimed.has(String(id))) { matchOf.set(r, id); claimed.add(String(id)); }
+    }
+    for (const r of rows) {
+      if (matchOf.has(r)) continue;
+      const id = byName.get(r.fullName.toLowerCase());
+      if (id && !claimed.has(String(id))) { matchOf.set(r, id); claimed.add(String(id)); }
     }
 
     // Get next sequential id
@@ -178,35 +176,49 @@ router.post('/import', authMiddleware, requireSuperAdmin, async (req, res) => {
     const newProducts = []; // track inserts for OFF image fetch
     let inserted = 0;
     let updated  = 0;
+    let guessedCategory = 0;
 
-    for (const { itemNum, itemName, inStock, price, vendor } of rows) {
-      const stock    = stockStatus(inStock);
-      const existId  = existingByItemNum.get(itemNum) || existingByName.get(itemName.toLowerCase());
+    for (const r of rows) {
+      const existId = matchOf.get(r);
 
       if (existId) {
-        const updateFields = { stock, price, itemNum };
-        if (vendor !== null) updateFields.vendor = vendor;
-        bulkOps.push({
-          updateOne: {
-            filter: { _id: existId },
-            update: { $set: updateFields },
-          }
-        });
+        // Only change what the file actually carries
+        const set = { price: r.price };
+        if (r.sku)                    set.itemNum  = r.sku;
+        if (r.stock)                  set.stock    = r.stock;
+        if (r.vendor)                 set.vendor   = r.vendor;
+        if (!legacy)                  set.name     = r.fullName;
+        if (r.brand)                  set.brand    = r.brand;
+        if (has.size)                 set.size     = r.size;
+        if (has.priceType)            set.priceType = r.priceType;
+        if (has.cost)                 set.cost     = r.cost;
+        if (has.category && r.category) set.category = r.category;
+        bulkOps.push({ updateOne: { filter: { _id: existId }, update: { $set: set } } });
         updated++;
       } else {
-        const category = inferCategory(itemName);
-        const newId    = nextId++;
+        let category = r.category;
+        if (!category) {
+          category = inferCategory(r.name);
+          if (r.rawCategory) { // a name that isn't one of the shop's categories
+            guessedCategory++;
+            note(`Row ${r.rowNumber} (${r.name}): category "${r.rawCategory}" isn't one of the shop's, so it was filed under "${category}".`);
+          }
+        }
+        const newId = nextId++;
         bulkOps.push({
           insertOne: {
             document: {
               id: newId,
-              itemNum,
-              name:     itemName,
-              brand:    parseBrand(itemName),
+              itemNum:  r.sku || '',
+              name:     r.fullName,
+              brand:    r.brand || parseBrand(r.name),
               category,
-              price,
-              stock,
-              vendor:   vendor || null,
+              price:    r.price,
+              stock:    r.stock || 'In Stock',
+              size:     r.size,
+              priceType: r.priceType,
+              cost:     r.cost,
+              vendor:   r.vendor || null,
               emoji:    CATEGORY_EMOJI[category] || '🛒',
               rating:   4.0,
               reviews:  0,
@@ -215,7 +227,7 @@ router.post('/import', authMiddleware, requireSuperAdmin, async (req, res) => {
             }
           }
         });
-        newProducts.push({ id: newId, name: itemName });
+        newProducts.push({ id: newId, name: r.name });
         inserted++;
       }
     }
@@ -227,7 +239,7 @@ router.post('/import', authMiddleware, requireSuperAdmin, async (req, res) => {
     }
 
     // Respond immediately, then fetch OFF images in the background
-    res.json({ success: true, results: { inserted, updated, skipped } });
+    res.json({ success: true, results: { inserted, updated, skipped, guessedCategory, notes, sheet: parsed.sheet } });
     enqueueImageFetch(newProducts);
   } catch (err) {
     console.error('Inventory import error:', err.message);
@@ -258,7 +270,7 @@ router.get('/', authMiddleware, requireSuperAdmin, async (req, res) => {
         .sort({ id: 1 })
         .skip((page - 1) * limit)
         .limit(limit)
-        .select('id name brand category price stock emoji imageUrl itemNum updatedAt')
+        .select('id name brand category price stock emoji imageUrl itemNum updatedAt size +priceType +cost')
         .lean(),
       Product.countDocuments(filter),
       Product.aggregate([{ $group: { _id: '$stock', count: { $sum: 1 } } }]),
