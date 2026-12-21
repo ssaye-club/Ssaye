@@ -81,10 +81,24 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'Server is running' });
 });
 
-// 404 handler
-app.use((req, res) => {
+// Unknown API addresses answer with JSON, never with the web page
+const notFound = (req, res) => {
   res.status(404).json({ success: false, message: 'Endpoint not found' });
-});
+};
+app.use('/api', notFound);
+
+// Serve static assets in production. This must come before the catch-all 404 below,
+// or the website itself answers "Endpoint not found".
+if (process.env.NODE_ENV === 'production') {
+  app.use(express.static(path.join(__dirname, '../client/build')));
+
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, '../client/build', 'index.html'));
+  });
+}
+
+// 404 handler (anything not handled above)
+app.use(notFound);
 
 // Global error handler
 app.use((err, req, res, next) => {
@@ -94,15 +108,6 @@ app.use((err, req, res, next) => {
     message: err.message || 'Internal server error',
   });
 });
-
-// Serve static assets in production
-if (process.env.NODE_ENV === 'production') {
-  app.use(express.static(path.join(__dirname, '../client/build')));
-  
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, '../client/build', 'index.html'));
-  });
-}
 
 const PORT = process.env.PORT || 5000;
 
