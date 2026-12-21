@@ -721,6 +721,7 @@
 
 .mp-qty-btn {
   flex: 0 0 36px;
+  width: 36px; /* Safari sizes the whole row from this, not from flex-basis */
   height: 36px;
   border: none;
   background: #f8f9fa;
@@ -1041,6 +1042,9 @@
   gap: 8px;
   flex-shrink: 0;
 }
+
+/* The cart's row is only as wide as its contents, so give the number some room */
+.mp-cart-row-controls .mp-qty-count { min-width: 40px; }
 
 .mp-cart-row-subtotal {
   font-size: 1.05rem;

@@ -564,10 +564,11 @@ function CartPage({ cart, products, loadingItems, onAdd, onRemove, onClearItem, 
             {checkoutError && (
               <p className="mp-checkout-error">{checkoutError}</p>
             )}
+            {/* Below the minimum, this takes the shopper back to the products */}
             <button
               className="mp-cart-checkout"
-              onClick={handleCheckout}
-              disabled={checkingOut || preorderClosed || belowMin || loadingItems}
+              onClick={belowMin ? onBack : handleCheckout}
+              disabled={checkingOut || preorderClosed || loadingItems}
             >
               {checkingOut ? 'Redirecting to payment…'
                 : loadingItems ? 'Loading your cart…'
@@ -744,13 +745,14 @@ function Marketplace() {
 
   // Read ?cart=1 and ?category=X query params set by ProductDetail page
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('cart') === '1') setShowCart(true);
+    // Read the router's copy of the address: it still has ?cart=1 if this runs twice
+    const params = new URLSearchParams(location.search);
+    setShowCart(params.get('cart') === '1');
     const cat = params.get('category');
     if (cat && CATEGORIES.includes(cat)) setActiveCategory(cat);
     if (params.toString()) window.history.replaceState({}, '', '/marketplace');
-    // location.key changes on every navigation, so the navbar's Cart link also
-    // works when the shopper is already on this page
+    // location.key changes on every navigation, so the navbar's Cart and
+    // Marketplace links also work when the shopper is already on this page
   }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch one page of products whenever filters/sort/page change
