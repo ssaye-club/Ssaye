@@ -52,16 +52,45 @@ const createTransporter = () => {
   return transporter;
 };
 
+// Sending over HTTPS (Resend). Hosts such as Render block the SMTP ports on
+// their free plan, so when RESEND_API_KEY is set mail goes out through Resend's
+// web API (port 443) instead. Without it, the SMTP settings above are used.
+// The "from" address must belong to a domain verified in the Resend dashboard.
+const sendViaResend = async ({ from, to, subject, html, text }) => {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ from, to: Array.isArray(to) ? to : [to], subject, html, text }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = new Error(`Resend rejected the email (${res.status}): ${body.message || body.name || 'unknown error'}`);
+    // A bad key, unverified domain or invalid address will not fix itself, so don't retry those
+    error.permanent = res.status >= 400 && res.status < 500 && res.status !== 429;
+    throw error;
+  }
+  return { messageId: body.id };
+};
+
 // Helper function to send email with retry logic
 const sendEmailWithRetry = async (mailOptions, maxRetries = 3) => {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
+      if (process.env.RESEND_API_KEY) {
+        return await sendViaResend(mailOptions);
+      }
       const currentTransporter = createTransporter();
       const info = await currentTransporter.sendMail(mailOptions);
       return info;
     } catch (error) {
       console.error(`Email send attempt ${attempt} failed:`, error.message);
-      
+
+      if (error.permanent) throw error;
+
       // If it's an auth error and not the last attempt, reset the transporter
       if (error.code === 'EAUTH' && attempt < maxRetries) {
         console.log('Authentication error detected. Resetting transporter...');
@@ -371,10 +400,63 @@ const sendInvestmentConfirmationEmail = async (applicationData) => {
   }
 };
 
+// Send password reset link email
+const sendPasswordResetEmail = async ({ name, email, resetUrl, expiresInMinutes, accountLabel = 'account' }) => {
+  try {
+    const firstName = (name || '').split(' ')[0] || 'there';
+    const emailHTML = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; line-height: 1.6; color: #1a202c; background-color: #f5f7fa; margin: 0; padding: 24px 12px;">
+        <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden;">
+          <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 28px 24px; text-align: center;">
+            <h1 style="margin: 0; color: #ffffff; font-size: 22px; letter-spacing: 1px;">Reset your password</h1>
+          </div>
+          <div style="padding: 28px 24px;">
+            <p style="margin: 0 0 16px;">Hi ${firstName},</p>
+            <p style="margin: 0 0 16px;">We received a request to reset the password for your Ssaye Club ${accountLabel}. Click the button below to choose a new one. This link expires in ${expiresInMinutes} minutes and can be used once.</p>
+            <p style="text-align: center; margin: 28px 0;">
+              <a href="${resetUrl}" style="background: #667eea; color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; display: inline-block;">Reset password</a>
+            </p>
+            <p style="margin: 0 0 8px; font-size: 14px; color: #4a5568;">If the button doesn't work, copy and paste this link into your browser:</p>
+            <p style="margin: 0 0 16px; font-size: 13px; word-break: break-all; color: #667eea;">${resetUrl}</p>
+            <p style="margin: 0; font-size: 14px; color: #4a5568;">If you didn't ask for this, you can ignore this email. Your password will stay the same.</p>
+          </div>
+          <div style="padding: 16px 24px; background: #f8fafc; text-align: center; font-size: 12px; color: #718096;">
+            Questions? Contact us at <a href="mailto:contact@ssaye.club" style="color: #667eea;">contact@ssaye.club</a><br>
+            © ${new Date().getFullYear()} Ssaye Club
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    const mailOptions = {
+      from: `"Ssaye Club" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: 'Reset your Ssaye Club password',
+      text: `Hi ${firstName},\n\nUse this link to reset your Ssaye Club ${accountLabel} password (expires in ${expiresInMinutes} minutes):\n${resetUrl}\n\nIf you didn't ask for this, you can ignore this email.`,
+      html: emailHTML
+    };
+
+    const info = await sendEmailWithRetry(mailOptions);
+    console.log('Password reset email sent:', info.messageId);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('Error sending password reset email:', error);
+    return { success: false, error: error.message };
+  }
+};
+
 module.exports = {
   sendInvestmentConfirmationEmail,
   sendAdminApprovalEmail,
   sendFinalApprovalEmail,
+  sendPasswordResetEmail,
   closeTransporter
 };
 

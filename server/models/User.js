@@ -20,6 +20,15 @@ const userSchema = new mongoose.Schema({
     required: [true, 'Password is required'],
     minlength: 6
   },
+  // SHA-256 hash of the emailed reset token (the raw token is never stored)
+  passwordResetToken: {
+    type: String,
+    select: false
+  },
+  passwordResetExpires: {
+    type: Date,
+    select: false
+  },
   isAdmin: {
     type: Boolean,
     default: false

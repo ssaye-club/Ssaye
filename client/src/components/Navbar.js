@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useRef, useContext } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { lockScroll, unlockScroll } from '../utils/scrollLock';
+import { CART_EVENT, cartCount } from '../utils/cart';
 import logo from '../images/logo.png';
 import './Navbar.css';
 
@@ -9,9 +10,26 @@ function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [livingOpen, setLivingOpen] = useState(false);
+  const [farmsOpen, setFarmsOpen] = useState(false);
+  const livingRef = useRef(null);
+  const farmsRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, logout } = useContext(AuthContext);
+  const { user, isAuthenticated, logout, token } = useContext(AuthContext);
+
+  // Live cart count: refreshes whenever any page changes the cart, or another tab does
+  const [cartQty, setCartQty] = useState(() => cartCount());
+  useEffect(() => {
+    const refresh = () => setCartQty(cartCount());
+    refresh();
+    window.addEventListener(CART_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(CART_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [token]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -59,12 +77,35 @@ function Navbar() {
     setUserMenuOpen(!userMenuOpen);
   };
 
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (livingRef.current && !livingRef.current.contains(e.target)) {
+        setLivingOpen(false);
+      }
+      if (farmsRef.current && !farmsRef.current.contains(e.target)) {
+        setFarmsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   return (
     <nav className={`navbar ${scrolled ? 'navbar-scrolled' : ''}`}>
       <div className="navbar-container">
-        <Link to="/" className="navbar-logo" onClick={closeMobileMenu}>
-          <img src={logo} alt="Ssaye Logo" className="navbar-logo-img" />
-        </Link>
+        <div className="navbar-left">
+          <Link to="/" className="navbar-logo" onClick={closeMobileMenu}>
+            <img src={logo} alt="Ssaye Logo" className="navbar-logo-img" />
+          </Link>
+          {/* Shown to everyone, admins included, so they can reach the editable marketplace banner */}
+          <Link
+            to="/marketplace"
+            className={`navbar-market-tab ${isActive('/marketplace') || location.pathname.startsWith('/product/') ? 'active' : ''}`}
+            onClick={closeMobileMenu}
+          >
+            Marketplace
+          </Link>
+        </div>
 
         <button 
           className={`mobile-menu-toggle ${mobileMenuOpen ? 'active' : ''}`}
@@ -115,21 +156,35 @@ function Navbar() {
                   </svg>
                 </Link>
               </li>
-              <li className="navbar-item">
-                <Link 
-                  to="/farms" 
-                  className={`navbar-link ${isActive('/farms') ? 'active' : ''}`}
-                  onClick={closeMobileMenu}
+              <li className="navbar-item navbar-item--has-dropdown" ref={livingRef}>
+                <button
+                  className="navbar-link navbar-link--dropdown-trigger"
+                  onClick={() => setLivingOpen(!livingOpen)}
+                  aria-haspopup="true"
+                  aria-expanded={livingOpen}
                 >
-                  <span>Farms</span>
+                  <span>Living Essentials</span>
+                  <svg className={`nav-chevron ${livingOpen ? 'nav-chevron--open' : ''}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <path d="M6 9l6 6 6-6"/>
+                  </svg>
                   <svg className="mobile-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M9 18l6-6-6-6"/>
                   </svg>
-                </Link>
+                </button>
+                {livingOpen && (
+                  <ul className="nav-dropdown">
+                    <li>
+                      <span className="nav-dropdown-item nav-dropdown-item--disabled">
+                        <span>Home Goods</span>
+                        <span className="nav-dropdown-coming-soon">Coming Soon</span>
+                      </span>
+                    </li>
+                  </ul>
+                )}
               </li>
               <li className="navbar-item">
-                <Link 
-                  to="/blog" 
+                <Link
+                  to="/blog"
                   className={`navbar-link ${isActive('/blog') ? 'active' : ''}`}
                   onClick={closeMobileMenu}
                 >
@@ -141,6 +196,44 @@ function Navbar() {
               </li>
             </>
           )}
+          <li className="navbar-item navbar-item--has-dropdown" ref={farmsRef}>
+            <button
+              className={`navbar-link navbar-link--dropdown-trigger ${isActive('/farms') || isActive('/farms/events') ? 'active' : ''}`}
+              onClick={() => setFarmsOpen(!farmsOpen)}
+              aria-haspopup="true"
+              aria-expanded={farmsOpen}
+            >
+              <span>Farms</span>
+              <svg className={`nav-chevron ${farmsOpen ? 'nav-chevron--open' : ''}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M6 9l6 6 6-6"/>
+              </svg>
+              <svg className="mobile-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M9 18l6-6-6-6"/>
+              </svg>
+            </button>
+            {farmsOpen && (
+              <ul className="nav-dropdown">
+                <li>
+                  <Link
+                    to="/farms"
+                    className={`nav-dropdown-item ${isActive('/farms') ? 'nav-dropdown-item--active' : ''}`}
+                    onClick={() => { setFarmsOpen(false); closeMobileMenu(); }}
+                  >
+                    <span>Overview</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/farms/events"
+                    className={`nav-dropdown-item ${isActive('/farms/events') ? 'nav-dropdown-item--active' : ''}`}
+                    onClick={() => { setFarmsOpen(false); closeMobileMenu(); }}
+                  >
+                    <span>Events</span>
+                  </Link>
+                </li>
+              </ul>
+            )}
+          </li>
           {isAuthenticated() && !user?.isAdmin && !user?.isSuperAdmin && (
             <li className="navbar-item">
               <Link 
@@ -170,16 +263,51 @@ function Navbar() {
             </li>
           )}
           {isAuthenticated() && user?.isSuperAdmin && (
-            <li className="navbar-item">
-              <Link 
-                to="/superadmin" 
-                className={`navbar-link ${isActive('/superadmin') ? 'active' : ''}`}
+            <>
+              <li className="navbar-item">
+                <Link
+                  to="/superadmin"
+                  className={`navbar-link ${isActive('/superadmin') ? 'active' : ''}`}
+                  onClick={closeMobileMenu}
+                >
+                  <span>Super Admin</span>
+                  <svg className="mobile-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M9 18l6-6-6-6"/>
+                  </svg>
+                </Link>
+              </li>
+              <li className="navbar-item">
+                <Link
+                  to="/marketplace-manager"
+                  className={`navbar-link navbar-link-mm ${isActive('/marketplace-manager') ? 'active' : ''}`}
+                  onClick={closeMobileMenu}
+                >
+                  <span>Marketplace Manager</span>
+                  <svg className="mobile-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M9 18l6-6-6-6"/>
+                  </svg>
+                </Link>
+              </li>
+            </>
+          )}
+          {isAuthenticated() && (
+            <li className="navbar-item navbar-cart-item">
+              <Link
+                to="/marketplace?cart=1"
+                className="navbar-cart"
                 onClick={closeMobileMenu}
+                title="Your cart"
+                aria-label={`Cart, ${cartQty} item${cartQty !== 1 ? 's' : ''}`}
               >
-                <span>Super Admin</span>
-                <svg className="mobile-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M9 18l6-6-6-6"/>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="9" cy="21" r="1" />
+                  <circle cx="20" cy="21" r="1" />
+                  <path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" />
                 </svg>
+                <span className="navbar-cart-text">Cart</span>
+                {cartQty > 0 && (
+                  <span key={cartQty} className="navbar-cart-badge">{cartQty > 99 ? '99+' : cartQty}</span>
+                )}
               </Link>
             </li>
           )}
@@ -189,6 +317,9 @@ function Navbar() {
                 <button className="user-menu-btn" onClick={toggleUserMenu}>
                   <span className="user-avatar">{user?.name?.charAt(0).toUpperCase()}</span>
                   <span className="user-name">{user?.name}</span>
+                  {user?.isPremium && (
+                    <span className="user-premium-star" title="Premium Member">★</span>
+                  )}
                   <svg className="dropdown-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M6 9l6 6 6-6"/>
                   </svg>
@@ -217,8 +348,17 @@ function Navbar() {
                         Super Admin Dashboard
                       </Link>
                     )}
-                    <Link 
-                      to="/settings" 
+                    {!user?.isAdmin && !user?.isSuperAdmin && (
+                      <Link
+                        to="/my-orders"
+                        className="dropdown-item dropdown-link"
+                        onClick={() => { setUserMenuOpen(false); closeMobileMenu(); }}
+                      >
+                        My Orders
+                      </Link>
+                    )}
+                    <Link
+                      to="/settings"
                       className="dropdown-item dropdown-link"
                       onClick={() => { setUserMenuOpen(false); closeMobileMenu(); }}
                     >
